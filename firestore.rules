@@ -1,0 +1,124 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function profile() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isAdmin() {
+      return signedIn() && profile().role == 'admin';
+    }
+
+    function ownsMerchant(merchantId) {
+      return signedIn()
+        && profile().role == 'merchant'
+        && profile().merchantId == merchantId;
+    }
+
+    function merchantRecordHasNoSecrets() {
+      return !request.resource.data.keys().hasAny([
+        'password', 'paymentPassword', 'googleAuthKey',
+        'payInApiKey', 'payoutApiKey', 'apiKey', 'secretKey', 'accessToken'
+      ]);
+    }
+
+    match /users/{uid} {
+      allow get: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /merchants/{merchantId} {
+      allow read: if isAdmin() || ownsMerchant(merchantId);
+      allow create: if isAdmin() && merchantRecordHasNoSecrets();
+      allow delete: if isAdmin();
+      allow update: if (isAdmin() && merchantRecordHasNoSecrets())
+        || (ownsMerchant(merchantId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['savedBankAccounts'])
+          && request.resource.data.savedBankAccounts is list);
+    }
+
+    match /deposits/{orderNo} {
+      allow read: if isAdmin() || ownsMerchant(resource.data.merchantId);
+      allow create: if ownsMerchant(request.resource.data.merchantId)
+        && request.resource.data.status == 'Pending'
+        && request.resource.data.amount is number
+        && request.resource.data.amount > 0
+        && request.resource.data.keys().hasOnly([
+          'orderNo', 'merchantId', 'channel', 'amount', 'fee', 'utr',
+          'status', 'qrNonce', 'expiresAt', 'createdAt', 'source',
+          'netAmount', 'utrSubmitted', 'time', 'customUpi', 'approvedAt'
+        ]);
+      allow update: if isAdmin()
+        || (ownsMerchant(resource.data.merchantId)
+          && resource.data.status == 'Pending'
+          && (
+            (request.resource.data.status == 'Pending'
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['utr', 'utrSubmitted'])
+              && request.resource.data.utr.matches('^[0-9]{12}$'))
+            || (request.resource.data.status == 'Expired'
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']))
+          ));
+      allow delete: if isAdmin();
+    }
+
+    match /payouts/{orderNo} {
+      allow read: if isAdmin() || ownsMerchant(resource.data.merchantId);
+      allow create: if ownsMerchant(request.resource.data.merchantId)
+        && request.resource.data.status == 'Pending'
+        && request.resource.data.amount is number
+        && request.resource.data.amount >= 100
+        && request.resource.data.keys().hasOnly([
+          'orderNo', 'merchantId', 'rail', 'beneficiary', 'beneficiaryName',
+          'account', 'accountNumber', 'ifsc', 'bankName', 'usdtAddress',
+          'walletAddress', 'network', 'usdtAmount', 'usdtRate', 'amount',
+          'fee', 'utr', 'status', 'createdAt', 'time', 'payoutType'
+        ]);
+      allow update, delete: if isAdmin();
+    }
+
+    match /activity_logs/{logId} {
+      allow read: if isAdmin() || ownsMerchant(resource.data.merchantId);
+      allow create: if isAdmin()
+        || (ownsMerchant(request.resource.data.merchantId)
+          && request.resource.data.actorUid == request.auth.uid
+          && request.resource.data.actorId == request.auth.uid
+          && request.resource.data.actor == 'Merchant'
+          && request.resource.data.beforeBalance
+            == get(/databases/$(database)/documents/merchants/$(request.resource.data.merchantId)).data.balance
+          && request.resource.data.afterBalance
+            == get(/databases/$(database)/documents/merchants/$(request.resource.data.merchantId)).data.balance);
+      allow update, delete: if false;
+    }
+
+    match /cash_flow/{entryId} {
+      allow read: if isAdmin() || ownsMerchant(resource.data.merchantId);
+      allow create: if isAdmin()
+        || (ownsMerchant(request.resource.data.merchantId)
+          && request.resource.data.actorUid == request.auth.uid
+          && request.resource.data.net == 0
+          && request.resource.data.before == request.resource.data.after);
+      allow update, delete: if isAdmin();
+    }
+
+    match /ledger_entries/{entryId} {
+      allow read: if isAdmin() || ownsMerchant(resource.data.merchantId);
+      allow create: if isAdmin();
+      allow update, delete: if isAdmin();
+    }
+
+    match /admin_config/{configId} {
+      allow read: if isAdmin()
+        && (!exists(/databases/$(database)/documents/admin_config/$(configId))
+          || resource.data.keys().hasOnly(['merchantId', 'displayName', 'endpoint']));
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['merchantId', 'displayName', 'endpoint']);
+      allow delete: if isAdmin();
+    }
+  }
+}

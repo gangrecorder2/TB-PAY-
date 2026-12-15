@@ -6,8 +6,9 @@
   <title>TB PAY - Payment Gateway & Admin Portal</title>
   <!-- Non-blocking QR Decoder library -->
   <script defer src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script defer src="./supabase-config.js"></script>
+  <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <style>
     /* =========================================================================
        CORE RESET & SYSTEM FINTECH TYPOGRAPHY
@@ -1114,7 +1115,7 @@
             <circle cx="12" cy="7" r="4"></circle>
           </svg>
         </span>
-        <input id="loginUsername" type="text" class="el-input" value="" placeholder="Merchant ID" autocomplete="off" />
+        <input id="loginUsername" type="email" class="el-input" value="" placeholder="Firebase Auth email" autocomplete="username" />
       </div>
 
       <div class="input-group">
@@ -1124,7 +1125,7 @@
             <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
           </svg>
         </span>
-        <input id="loginPassword" type="password" class="el-input" value="" placeholder="Password" autocomplete="new-password" />
+        <input id="loginPassword" type="password" class="el-input" value="" placeholder="Password" autocomplete="current-password" />
       </div>
 
       <div class="captcha-row">
@@ -1142,77 +1143,6 @@
       <button id="loginSubmitBtn" class="el-btn el-btn-primary" onclick="handleLoginStep()">Sign In</button>
     </div>
 
-    <!-- Step 2: Google Authenticator 2FA Card -->
-    <div id="twoFaStepCard" class="auth-card hidden">
-      <div class="brand-title-row">
-        <svg width="28" height="28" viewBox="0 0 32 32" fill="none">
-          <rect width="32" height="32" rx="7" fill="#1890ff"/>
-          <path d="M8 10h16v3.2h-6.2V23h-3.6v-9.8H8V10z" fill="#ffffff"/>
-          <circle cx="23.5" cy="20.5" r="2.5" fill="#69c0ff"/>
-        </svg>
-        <span class="brand-title-text">TB PAY</span>
-      </div>
-
-      <div id="twoFaSubtitle" style="text-align:center;font-size:13.5px;color:#606266;margin-bottom:16px;">
-        Enter the 6-digit code from your Google Authenticator app.
-      </div>
-
-      <div class="input-group">
-        <span class="input-icon">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect>
-            <line x1="12" y1="18" x2="12.01" y2="18"></line>
-          </svg>
-        </span>
-        <input id="twoFaInput" type="text" class="el-input tabular-nums" maxlength="6" placeholder="Google Authenticator" style="letter-spacing:3px;font-weight:600;" />
-      </div>
-
-      <button id="verify2FaBtn" class="el-btn el-btn-primary" onclick="handleVerify2Fa()">Verify</button>
-      <button class="el-btn el-btn-secondary" onclick="backToLoginStep()">← Back</button>
-    </div>
-
-    <!-- Step 2B: First-Time Mandatory Google Authenticator Setup Card -->
-    <div id="twoFaSetupCard" class="auth-card hidden" style="max-width:430px;">
-      <div class="brand-title-row" style="margin-bottom:12px;">
-        <svg width="26" height="26" viewBox="0 0 32 32" fill="none">
-          <rect width="32" height="32" rx="7" fill="#1890ff"/>
-          <path d="M8 10h16v3.2h-6.2V23h-3.6v-9.8H8V10z" fill="#ffffff"/>
-          <circle cx="23.5" cy="20.5" r="2.5" fill="#69c0ff"/>
-        </svg>
-        <span class="brand-title-text">TB PAY</span>
-      </div>
-
-      <div style="text-align:center;font-size:15.5px;font-weight:700;color:#0f172a;margin-bottom:4px;">
-        Activate Google Authenticator (2FA)
-      </div>
-      <div id="twoFaSetupSubtitle" style="text-align:center;font-size:12.5px;color:#606266;margin-bottom:14px;line-height:1.45;">
-        Scan the QR code or enter the Setup Key in Google Authenticator, then verify the 6-digit code to open your dashboard.
-      </div>
-
-      <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px;text-align:center;margin-bottom:14px;">
-        <div id="twoFaSetupQrBox" style="width:152px;height:152px;margin:0 auto;padding:7px;background:#ffffff;border:1px solid #cbd5e1;border-radius:8px;display:flex;align-items:center;justify-content:center;"></div>
-        <div style="margin-top:10px;text-align:left;">
-          <label style="font-size:11px;color:#64748b;display:block;margin-bottom:3px;">Setup Key (Manual Entry)</label>
-          <div style="display:flex;gap:6px;">
-            <input id="twoFaSetupKeyInput" type="text" class="el-input mono" style="padding-left:10px;height:34px;font-size:12.5px;font-weight:700;letter-spacing:1px;" readonly />
-            <button type="button" class="btn btn-blue btn-sm" onclick="copyTextSafe(document.getElementById('twoFaSetupKeyInput').value,'Setup Key')">Copy</button>
-          </div>
-        </div>
-      </div>
-
-      <div class="input-group" style="margin-bottom:14px;">
-        <span class="input-icon">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect>
-            <line x1="12" y1="18" x2="12.01" y2="18"></line>
-          </svg>
-        </span>
-        <input id="twoFaSetupOtpInput" type="text" class="el-input tabular-nums" maxlength="6" placeholder="Enter 6-digit OTP to activate" style="letter-spacing:3px;font-weight:600;" />
-      </div>
-
-      <button id="verify2FaSetupBtn" class="el-btn el-btn-primary" onclick="handleComplete2FaSetup()">Verify &amp; Activate 2FA</button>
-      <button class="el-btn el-btn-secondary" onclick="backToLoginStep()">← Back</button>
-    </div>
   </div>
 
   <!-- =======================================================================
@@ -1417,20 +1347,37 @@
        6. COMPLETE SELF-CONTAINED APPLICATION LOGIC
        ======================================================================= -->
   <script>
+    // Firebase web config is public. Paste the values from Firebase Console >
+    // Project settings > Your apps. Never put service-account keys or gateway
+    // API secrets here. Provision users in Firebase Authentication and create
+    // users/{uid} documents with role and merchantId in Firestore.
+    const firebaseConfig = {
+      apiKey: 'YOUR_FIREBASE_API_KEY',
+      authDomain: 'YOUR_PROJECT_ID.firebaseapp.com',
+      projectId: 'YOUR_PROJECT_ID',
+      storageBucket: 'YOUR_PROJECT_ID.appspot.com',
+      messagingSenderId: 'YOUR_MESSAGING_SENDER_ID',
+      appId: 'YOUR_FIREBASE_APP_ID'
+    };
+
     // =========================================================================
-    // A. CENTRALIZED APPLICATION STATE + LOCALSTORAGE PERSISTENCE
+    // A. CENTRALIZED APPLICATION STATE + LOCAL CACHE / FIRESTORE SYNC
     // =========================================================================
     var STORAGE_KEY = 'TBPAY_GATEWAY_STATE_V3';
     var UTR_ALERT_KEY = 'TBPAY_UTR_LIVE_EVENT';
-    var cloudClient = null;
-    var cloudUserId = '';
-    var cloudMerchantId = '';
+    var firebaseAuth = null;
+    var firestoreDb = null;
+    var firebaseProfile = null;
+    var firestoreListeners = [];
+    var firestoreReady = false;
+    var firestoreWriteCache = {};
+    var firebaseInitAttempts = 0;
+    var firebasePersistenceReady = Promise.resolve();
+    var firebaseAuthObserverRegistered = false;
+    var firebaseLoginInProgress = false;
+    var firebaseSessionRestoreInProgress = false;
     var cloudSyncReady = false;
-    var cloudLastUpdatedAt = '';
     var cloudSaveQueue = Promise.resolve();
-    var cloudStateChannel = null;
-    var cloudConnectingUserId = '';
-    var pendingMerchantCloudPassword = '';
     var lastHandledUtrEventId = '';
     var tbPayChannel = null;
     try {
@@ -1503,6 +1450,7 @@
     }
 
     function syncLiveStateFromStorage(utrPayload) {
+      if (cloudSyncReady) return;
       var fresh = loadPersistedState();
       var prevSerialized = JSON.stringify({
         p: APP_STATE.payInOrders,
@@ -1565,8 +1513,8 @@
     });
 
     var DEFAULT_APP_STATE = {
-      role: 'merchant',
-      currentUserId: '100777143',
+      role: '',
+      currentUserId: '',
       activeTab: 'homepage',
       openTabs: ['homepage'],
       sidebarCollapsed: window.innerWidth <= 680,
@@ -1585,142 +1533,18 @@
         wdQuery: ''
       },
 
-      // Super Admin Credentials (Editable in Option 6)
-      adminCreds: {
-        id: 'Prince234vi4',
-        pass: 'Prince@234vi44',
-        pin: '822482'
-      },
-
-      // Merchant Users Database (Editable in Option 2 & 7)
-      merchants: [
-        {
-          id: '100777143',
-          name: 'TECH BUILDCON PRIVATE LIMITED',
-          phone: '188777143',
-          password: '832530',
-          paymentPassword: 'ABCDEF',
-          googleAuthKey: 'JBSWY3DPEHPK3PXP',
-          twoFactorEnabled: false,
-          twoFactorSetupDone: true,
-          balance: 25947.40,
-          status: 'Active',
-          payInApiKey: '890419a2954a0a11fac99758318ec354',
-          payoutApiKey: '6c8f3b21d904e5a77b12c4098f3a1d62',
-          payInFee: 10.00,
-          payoutFee: 1.00,
-          extraPayoutFee: 10.00
-        },
-        {
-          id: '100777144',
-          name: 'APEX DIGITAL VENTURES',
-          phone: '188777144',
-          password: '••••••••••',
-          paymentPassword: 'XYZPQR',
-          googleAuthKey: 'KRSXG5CTMVRXEZLU',
-          twoFactorEnabled: true,
-          twoFactorSetupDone: true,
-          balance: 14200.00,
-          status: 'Active',
-          payInApiKey: '441290b8821c0f99abc11209844ef910',
-          payoutApiKey: '771920d1102a8c33def99812031ab402',
-          payInFee: 10.00,
-          payoutFee: 1.00,
-          extraPayoutFee: 10.00
-        }
-      ],
-
-      // Pay-In Orders (Shared between Merchant & Admin Approval Queue)
-      payInOrders: [
-        {
-          orderNo: 'PI2026120823285633584296',
-          merchantId: '100777143',
-          source: 'Recharge portal',
-          amount: 100.00,
-          fee: 11.00,
-          utr: '',
-          status: 'Pending',
-          time: '08 Dec 2026, 08:50:35 pm'
-        },
-        {
-          orderNo: 'PI2026120819124400192831',
-          merchantId: '100777143',
-          source: 'API Checkout',
-          amount: 2500.00,
-          fee: 275.00,
-          utr: '634298110492',
-          status: 'Success',
-          time: '08 Dec 2026, 06:14:10 pm'
-        }
-      ],
-
-      // Payout / Withdrawal Requests (Shared between Merchant & Admin Approval Queue)
-      payoutOrders: [
-        {
-          orderNo: 'WD20261207080059',
-          merchantId: '100777143',
-          beneficiary: 'Dasharath prasad vishwakarma',
-          account: '391702010115055',
-          ifsc: 'UBIN0539171',
-          bankName: 'Union Bank of India',
-          amount: 5000.00,
-          fee: 210.00,
-          utr: '7129020302',
-          status: 'Success',
-          time: '07 Dec 2026, 01:54:43 pm'
-        },
-        {
-          orderNo: 'WD20261204080002',
-          merchantId: '100777143',
-          beneficiary: 'Dasharath prasad vishwakarma',
-          account: '391702010115055',
-          ifsc: 'UBIN0539171',
-          bankName: 'Union Bank of India',
-          amount: 29900.00,
-          fee: 1206.00,
-          utr: '',
-          status: 'Failed',
-          time: '04 Dec 2026, 08:10:09 am'
-        },
-        {
-          orderNo: 'WD20261203080050',
-          merchantId: '100777143',
-          beneficiary: 'Dasharath prasad vishwakarma',
-          account: '391702010115055',
-          ifsc: 'UBIN0539171',
-          bankName: 'Union Bank of India',
-          amount: 6000.00,
-          fee: 250.00,
-          utr: '7129007211',
-          status: 'Success',
-          time: '03 Dec 2026, 08:47:46 pm'
-        }
-      ],
-
-      // Cash Flow Ledger
-      cashFlow: [
-        { merchantId: '100777143', type: 'Payment', dir: 'Debit', txId: 'WD20261207080059', amount: 5000.00, fee: 210.00, net: -5210.00, before: 31157.40, after: 25947.40, note: '', time: '07 Dec 2026, 01:54:43 pm' },
-        { merchantId: '100777143', type: 'Refund', dir: 'Credit', txId: 'WD20261204080002', amount: 29900.00, fee: 1206.00, net: 31106.00, before: 51.40, after: 31157.40, note: 'Payout failed — refunded', time: '04 Dec 2026, 08:10:09 am' },
-        { merchantId: '100777143', type: 'Payment', dir: 'Debit', txId: 'WD20261204080002', amount: 29900.00, fee: 1206.00, net: -31106.00, before: 31157.40, after: 51.40, note: '', time: '04 Dec 2026, 08:10:09 am' },
-        { merchantId: '100777143', type: 'Payment', dir: 'Debit', txId: 'WD20261203080050', amount: 6000.00, fee: 250.00, net: -6250.00, before: 37407.40, after: 31157.40, note: '', time: '03 Dec 2026, 08:47:46 pm' },
-        { merchantId: '100777143', type: 'Adjustment', dir: 'Credit', txId: 'ADJ-9efb0495', amount: 37407.40, fee: 0.00, net: 37407.40, before: 0.00, after: 37407.40, note: '', time: '03 Dec 2026, 07:37:00 pm' }
-      ],
+      adminCreds: { id: '' },
+      gatewayConfig: { merchantId: '', displayName: '', endpoint: '' },
+      merchants: [],
+      payInOrders: [],
+      payoutOrders: [],
+      cashFlow: [],
 
       ledgerEntries: [],
       activityLog: [],
 
       // Saved Bank Accounts
-      savedAccounts: [
-        {
-          id: 'acc_1',
-          merchantId: '100777143',
-          holder: 'Dasharath prasad vishwakarma',
-          bank: 'Union Bank of India',
-          account: '391702010115055',
-          ifsc: 'UBIN0539171',
-          added: '03 Dec 2026, 08:47:47 pm'
-        }
-      ],
+      savedAccounts: [],
 
       // USDT Exchange Rate (INR per 1 USDT) & Active Withdrawal Mode ('bank' | 'usdt')
       usdtRateInr: 92.00,
@@ -1757,26 +1581,15 @@
         }
         var parsed = JSON.parse(raw);
         var merged = JSON.parse(JSON.stringify(DEFAULT_APP_STATE));
-        if (parsed.adminCreds) merged.adminCreds = parsed.adminCreds;
+        merged.adminCreds = { id: '' };
         if (Array.isArray(parsed.merchants) && parsed.merchants.length) {
           merged.merchants = parsed.merchants;
           for (var mi = 0; mi < merged.merchants.length; mi++) {
-            if (!merged.merchants[mi].payoutApiKey) {
-              var defaultMerchant = DEFAULT_APP_STATE.merchants.find(function (item) { return item.id === merged.merchants[mi].id; });
-              merged.merchants[mi].payoutApiKey = defaultMerchant ? defaultMerchant.payoutApiKey : '';
-            }
-            if (merged.merchants[mi].id === '100777143') {
-              if (!merged.merchants[mi].password || merged.merchants[mi].password === '••••••••••') {
-                merged.merchants[mi].password = '832530';
-              }
-            }
-            var baseline = DEFAULT_APP_STATE.merchants.find(function (item) { return item.id === merged.merchants[mi].id; });
-            if (typeof merged.merchants[mi].twoFactorEnabled !== 'boolean') {
-              merged.merchants[mi].twoFactorEnabled = baseline ? baseline.twoFactorEnabled : false;
-            }
-            if (typeof merged.merchants[mi].twoFactorSetupDone !== 'boolean') {
-              merged.merchants[mi].twoFactorSetupDone = baseline ? baseline.twoFactorSetupDone : false;
-            }
+            delete merged.merchants[mi].password;
+            delete merged.merchants[mi].paymentPassword;
+            delete merged.merchants[mi].googleAuthKey;
+            delete merged.merchants[mi].payInApiKey;
+            delete merged.merchants[mi].payoutApiKey;
           }
         }
         if (Array.isArray(parsed.payInOrders)) merged.payInOrders = parsed.payInOrders;
@@ -1822,10 +1635,10 @@
         var payouts = state.payoutOrders.filter(function (order) {
           return order.merchantId === merchant.id;
         });
-        merchant.availableBalance = Number(merchant.balance || 0);
         merchant.inProcessBalance = +payouts.reduce(function (sum, order) {
           return sum + (order.status === 'Pending' ? Number(order.amount || 0) + Number(order.fee || 0) : 0);
         }, 0).toFixed(2);
+        merchant.availableBalance = +(Number(merchant.balance || 0) - merchant.inProcessBalance).toFixed(2);
         merchant.totalPayIn = +payIns.reduce(function (sum, order) { return sum + Number(order.amount || 0); }, 0).toFixed(2);
         merchant.totalPayout = +payouts.reduce(function (sum, order) {
           return sum + (order.status === 'Success' ? Number(order.amount || 0) : 0);
@@ -1843,7 +1656,10 @@
         id: 'ACT-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10),
         action: action,
         actor: isAdmin ? 'Admin' : 'Merchant',
-        actorId: isAdmin ? APP_STATE.adminCreds.id : (APP_STATE.currentUserId || merchantId || ''),
+        actorId: firebaseAuth && firebaseAuth.currentUser
+          ? firebaseAuth.currentUser.uid
+          : (APP_STATE.currentUserId || merchantId || ''),
+        actorUid: firebaseAuth && firebaseAuth.currentUser ? firebaseAuth.currentUser.uid : '',
         merchantId: merchantId || (isAdmin ? '' : APP_STATE.currentUserId),
         beforeBalance: Number(beforeBalance || 0),
         afterBalance: Number(afterBalance || 0),
@@ -1882,8 +1698,9 @@
     function savePersistedState() {
       refreshWalletMetrics();
       var snapshot = {
-        adminCreds: APP_STATE.adminCreds,
-        merchants: APP_STATE.merchants,
+        adminCreds: { id: APP_STATE.adminCreds.id || '' },
+        gatewayConfig: APP_STATE.gatewayConfig || {},
+        merchants: APP_STATE.merchants.map(sanitizeMerchantRecord),
         payInOrders: APP_STATE.payInOrders,
         payoutOrders: APP_STATE.payoutOrders,
         cashFlow: APP_STATE.cashFlow,
@@ -1903,293 +1720,12 @@
       queueCloudSave(snapshot);
     }
 
-    function setCloudAuthMessage(message, isError) {
-      var status = document.getElementById('cloudAuthStatus');
-      if (!status) return;
-      status.textContent = message;
-      status.style.color = isError ? '#dc2626' : '#64748b';
-    }
-
     function updateCloudSyncButton() {
-      var button = document.getElementById('cloudSyncButton');
-      if (!button) return;
-      var isMerchant = APP_STATE.role === 'merchant' && !document.getElementById('appShell').classList.contains('hidden');
-      button.classList.toggle('hidden', !isMerchant);
-      button.textContent = cloudSyncReady ? '☁ Synced' : '☁ Sync across devices';
-      button.title = cloudSyncReady ? 'Cloud sync is connected' : 'Connect cloud sync for this merchant workspace';
-    }
-
-    function openCloudSyncSettings() {
-      if (APP_STATE.role !== 'merchant' || document.getElementById('appShell').classList.contains('hidden')) {
-        showToast('Sign in to your merchant account first.', true);
-        return;
-      }
-
-      var cloudConnected = cloudSyncReady && cloudUserId;
-      var content = '<div class="card-header"><span>Sync across devices</span><span style="cursor:pointer;font-size:18px;" onclick="closeModal()">×</span></div>' +
-        '<div class="card-body">' +
-          '<p style="margin:0 0 14px;font-size:13px;color:#64748b;line-height:1.5;">Data sync uses your Merchant ID and login password. Sign in with the same credentials in each browser.</p>';
-
-      if (cloudConnected) {
-        content += '<p style="margin:0 0 16px;font-size:13px;">Connected Merchant ID <strong class="tabular-nums">' + escapeHtml(cloudMerchantId || APP_STATE.currentUserId) + '</strong>.</p>' +
-          '<button class="btn btn-red" onclick="signOutCloudAccount()">Disconnect cloud account</button>';
-      } else {
-        content += '<p style="margin:0 0 12px;font-size:13px;">Merchant <strong class="tabular-nums">' + escapeHtml(APP_STATE.currentUserId) + '</strong> is not connected.</p>' +
-          '<button class="el-btn el-btn-primary" onclick="connectCurrentMerchantCloudSync()">Connect this merchant</button>';
-      }
-      content += '<div id="cloudAuthStatus" style="min-height:18px;margin-top:12px;text-align:center;font-size:12.5px;"></div>' +
-        '<button class="el-btn el-btn-secondary" style="margin-top:10px;" onclick="closeModal()">Close</button></div>';
-      document.getElementById('modalContent').innerHTML = content;
-      document.getElementById('modalBackdrop').classList.remove('hidden');
+      return;
     }
 
     function showAppLogin() {
       document.getElementById('loginStepCard').classList.remove('hidden');
-    }
-
-    function uploadCloudState(state) {
-      return cloudClient
-        .from('tbpay_user_state')
-        .upsert({ user_id: cloudUserId, state: state }, { onConflict: 'user_id' })
-        .select('updated_at')
-        .single();
-    }
-
-    function queueCloudSave(state) {
-      if (!cloudSyncReady || !cloudClient || !cloudUserId) return;
-      var userId = cloudUserId;
-      cloudSaveQueue = cloudSaveQueue.then(async function () {
-        if (!cloudSyncReady || userId !== cloudUserId) return;
-        var result = await uploadCloudState(state);
-        if (result.error) throw result.error;
-        cloudLastUpdatedAt = result.data.updated_at;
-      }).catch(function (error) {
-        console.error('Unable to sync TB PAY data to Supabase.', error);
-        showToast('Cloud sync failed. Check your connection and Supabase setup.', true);
-      });
-    }
-
-    function applyCloudState(state) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      syncLiveStateFromStorage(null);
-    }
-
-    async function subscribeToCloudState(userId) {
-      if (cloudStateChannel) {
-        await cloudClient.removeChannel(cloudStateChannel);
-      }
-      cloudStateChannel = cloudClient
-        .channel('tbpay-state-' + userId)
-        .on('postgres_changes', {
-          event: 'UPDATE',
-          schema: 'public',
-          table: 'tbpay_user_state',
-          filter: 'user_id=eq.' + userId
-        }, function (event) {
-          var record = event.new;
-          if (!record || !record.state || record.updated_at <= cloudLastUpdatedAt) return;
-          cloudLastUpdatedAt = record.updated_at;
-          try {
-            applyCloudState(record.state);
-          } catch (error) {
-            console.error('Unable to apply cloud TB PAY state.', error);
-            showToast('Could not load the latest cloud data.', true);
-          }
-        })
-        .subscribe(function (status) {
-          if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-            console.error('Supabase realtime subscription status:', status);
-          }
-        });
-    }
-
-    async function connectCloudSession(session) {
-      var user = session && session.user;
-      if (!user) {
-        cloudSyncReady = false;
-        cloudUserId = '';
-        cloudMerchantId = '';
-        cloudConnectingUserId = '';
-        if (cloudStateChannel && cloudClient) {
-          await cloudClient.removeChannel(cloudStateChannel);
-          cloudStateChannel = null;
-        }
-        if (document.getElementById('appShell').classList.contains('hidden')) {
-          document.getElementById('cashierPage').classList.add('hidden');
-          document.getElementById('authScreen').classList.remove('hidden');
-          showAppLogin();
-        } else {
-          if (document.getElementById('cloudAuthStatus')) closeModal();
-          updateCloudSyncButton();
-        }
-        return;
-      }
-      if (cloudSyncReady && cloudUserId === user.id) return;
-      if (cloudConnectingUserId === user.id) return;
-
-      cloudSyncReady = false;
-      cloudUserId = user.id;
-      cloudMerchantId = (user.user_metadata && user.user_metadata.merchant_id) || APP_STATE.currentUserId || '';
-      cloudConnectingUserId = user.id;
-      setCloudAuthMessage('Loading your cloud data…', false);
-      try {
-        var result = await cloudClient
-          .from('tbpay_user_state')
-          .select('state, updated_at')
-          .eq('user_id', user.id)
-          .maybeSingle();
-        if (result.error) throw result.error;
-        if (cloudUserId !== user.id) return;
-
-        if (result.data) {
-          applyCloudState(result.data.state);
-          cloudLastUpdatedAt = result.data.updated_at;
-        } else {
-          var initial = {
-            adminCreds: APP_STATE.adminCreds,
-            merchants: APP_STATE.merchants,
-            payInOrders: APP_STATE.payInOrders,
-            payoutOrders: APP_STATE.payoutOrders,
-            cashFlow: APP_STATE.cashFlow,
-            ledgerEntries: APP_STATE.ledgerEntries,
-            activityLog: APP_STATE.activityLog,
-            savedAccounts: APP_STATE.savedAccounts,
-            qrSlots: APP_STATE.qrSlots
-          };
-          var uploaded = await uploadCloudState(initial);
-          if (uploaded.error) throw uploaded.error;
-          if (cloudUserId !== user.id) return;
-          cloudLastUpdatedAt = uploaded.data.updated_at;
-        }
-
-        cloudSyncReady = true;
-        cloudConnectingUserId = '';
-        if (document.getElementById('appShell').classList.contains('hidden')) {
-          showAppLogin();
-        } else {
-          if (document.getElementById('cloudAuthStatus')) closeModal();
-          showToast('Cloud sync connected. This workspace is now shared across browsers.');
-        }
-        updateCloudSyncButton();
-        setCloudAuthMessage('', false);
-        await subscribeToCloudState(user.id);
-      } catch (error) {
-        cloudConnectingUserId = '';
-        cloudUserId = '';
-        cloudMerchantId = '';
-        cloudSyncReady = false;
-        console.error('Unable to initialize TB PAY cloud sync.', error);
-        setCloudAuthMessage(
-          'Cloud setup failed. Run backend/supabase-sync.sql in Supabase SQL Editor, then try again.',
-          true
-        );
-        updateCloudSyncButton();
-        if (document.getElementById('appShell').classList.contains('hidden')) showAppLogin();
-      }
-    }
-
-    async function initializeCloudSync() {
-      showAppLogin();
-      var config = window.TB_PAY_SUPABASE_CONFIG;
-      if (!config || !config.url || !config.anonKey) {
-        setTimeout(initializeCloudSync, 300);
-        return;
-      }
-      if (!window.supabase || typeof window.supabase.createClient !== 'function') {
-        setTimeout(initializeCloudSync, 300);
-        return;
-      }
-      if (!cloudClient) {
-        cloudClient = window.supabase.createClient(config.url, config.anonKey);
-        cloudClient.auth.onAuthStateChange(function (event, session) {
-          connectCloudSession(session);
-        });
-      }
-      try {
-        var sessionResult = await cloudClient.auth.getSession();
-        await connectCloudSession(sessionResult.data ? sessionResult.data.session : null);
-      } catch (error) {
-        console.error('Unable to restore the cloud session.', error);
-        showAppLogin();
-      }
-    }
-
-    async function signInCloudAccount() {
-      return connectCurrentMerchantCloudSync();
-    }
-
-    async function createCloudAccount() {
-      return connectCurrentMerchantCloudSync();
-    }
-
-    function merchantCloudAuthUsername(merchantId) {
-      return 'merchant-' + encodeURIComponent(String(merchantId)).replace(/%/g, '') + '@tbpay.local';
-    }
-
-    async function connectCurrentMerchantCloudSync() {
-      if (!cloudClient) {
-        setCloudAuthMessage('Cloud service is not ready. Refresh the page and try again.', true);
-        return;
-      }
-      if (APP_STATE.role !== 'merchant') {
-        setCloudAuthMessage('Merchant login is required for cloud sync.', true);
-        return;
-      }
-
-      var merchant = getCurrentMerchant();
-      if (!merchant) {
-        setCloudAuthMessage('Merchant account was not found.', true);
-        return;
-      }
-      var password = pendingMerchantCloudPassword || merchant.password;
-      if (!password || password === '••••••••••' || String(password).length < 6) {
-        setCloudAuthMessage('The merchant login password must have at least 6 characters.', true);
-        return;
-      }
-
-      setCloudAuthMessage('Connecting Merchant ID ' + merchant.id + '…', false);
-      var authUsername = merchantCloudAuthUsername(merchant.id);
-      try {
-        var signIn = await cloudClient.auth.signInWithPassword({ email: authUsername, password: String(password) });
-        if (!signIn.error) {
-          pendingMerchantCloudPassword = '';
-          return;
-        }
-
-        var signUp = await cloudClient.auth.signUp({
-          email: authUsername,
-          password: String(password),
-          options: {
-            data: { merchant_id: merchant.id }
-          }
-        });
-        if (signUp.error) {
-          setCloudAuthMessage(signUp.error.message, true);
-          return;
-        }
-        if (!signUp.data.session) {
-          setCloudAuthMessage('Cloud sync setup incomplete. Ask the administrator to disable account confirmation in Supabase.', true);
-          showToast('Cloud sync setup incomplete. Account confirmation must be disabled in Supabase.', true);
-          return;
-        }
-        pendingMerchantCloudPassword = '';
-      } catch (error) {
-        setCloudAuthMessage('Merchant cloud sync failed: ' + error.message, true);
-      }
-    }
-
-    async function signOutCloudAccount() {
-      if (!cloudClient) return;
-      await cloudSaveQueue;
-      cloudSyncReady = false;
-      var result = await cloudClient.auth.signOut();
-      if (result.error) {
-        console.error('Unable to sign out of Supabase.', result.error);
-        showToast('Cloud sign-out failed. Close this browser on shared devices.', true);
-      } else {
-        cloudMerchantId = '';
-        updateCloudSyncButton();
-      }
     }
 
     function escapeHtml(str) {
@@ -2379,71 +1915,8 @@
     window.addEventListener('DOMContentLoaded', renderAllBackgrounds);
     window.addEventListener('load', renderAllBackgrounds);
     // =========================================================================
-    // D. RFC 6238 GOOGLE AUTHENTICATOR (TOTP) ENGINE & LOGIN FLOW
+    // D. FIREBASE AUTHENTICATION & LOGIN FLOW
     // =========================================================================
-    function base32ToBytes(base32Str) {
-      var alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-      var clean = String(base32Str || '').toUpperCase().replace(/[^A-Z2-7]/g, '');
-      var bits = 0;
-      var value = 0;
-      var out = [];
-      for (var i = 0; i < clean.length; i++) {
-        var idx = alphabet.indexOf(clean.charAt(i));
-        if (idx === -1) continue;
-        value = (value << 5) | idx;
-        bits += 5;
-        if (bits >= 8) {
-          out.push((value >>> (bits - 8)) & 0xff);
-          bits -= 8;
-        }
-      }
-      return new Uint8Array(out);
-    }
-
-    function computeTotpCodeAsync(secretBase32, stepOffset) {
-      var keyBytes = base32ToBytes(secretBase32);
-      var counter = Math.floor(Date.now() / 1000 / 30) + (stepOffset || 0);
-      var msg = new Uint8Array(8);
-      var tmp = counter;
-      for (var i = 7; i >= 0; i--) {
-        msg[i] = tmp & 0xff;
-        tmp = Math.floor(tmp / 256);
-      }
-      if (window.crypto && window.crypto.subtle && keyBytes.length > 0) {
-        return window.crypto.subtle.importKey(
-          'raw',
-          keyBytes,
-          { name: 'HMAC', hash: { name: 'SHA-1' } },
-          false,
-          ['sign']
-        ).then(function (cryptoKey) {
-          return window.crypto.subtle.sign('HMAC', cryptoKey, msg);
-        }).then(function (sigBuf) {
-          var h = new Uint8Array(sigBuf);
-          var offset = h[h.length - 1] & 0x0f;
-          var binCode = ((h[offset] & 0x7f) << 24) |
-                        ((h[offset + 1] & 0xff) << 16) |
-                        ((h[offset + 2] & 0xff) << 8) |
-                        (h[offset + 3] & 0xff);
-          return String(binCode % 1000000).padStart(6, '0');
-        });
-      }
-      return Promise.resolve('');
-    }
-
-    function verifyGoogleTotpAsync(secretBase32, userCode) {
-      if (!/^\d{6}$/.test(userCode) || !secretBase32) return Promise.resolve(false);
-      return Promise.all([
-        computeTotpCodeAsync(secretBase32, -1),
-        computeTotpCodeAsync(secretBase32, 0),
-        computeTotpCodeAsync(secretBase32, 1)
-      ]).then(function (codes) {
-        return codes.indexOf(userCode) !== -1;
-      }).catch(function () {
-        return false;
-      });
-    }
-
     var pendingLoginRole = 'merchant';
     var pendingUserId = '100777143';
 
@@ -2517,7 +1990,8 @@
 
         if (APP_STATE.role === 'admin') {
           document.getElementById('roleModeBadge').textContent = 'Super Admin';
-          document.getElementById('topbarAccountLabel').textContent = APP_STATE.adminCreds.id;
+          document.getElementById('topbarAccountLabel').textContent =
+            (firebaseAuth.currentUser && firebaseAuth.currentUser.email) || 'Administrator';
           APP_STATE.openTabs = ['admin_dashboard'];
           APP_STATE.activeTab = 'admin_dashboard';
         } else {
@@ -2531,9 +2005,6 @@
         renderShell();
         renderAllBackgrounds();
         updateCloudSyncButton();
-        if (APP_STATE.role === 'merchant') {
-          connectCurrentMerchantCloudSync();
-        }
 
         if (APP_STATE.role === 'admin') {
           try {
@@ -2561,7 +2032,7 @@
       }, 350);
     }
 
-    function handleLoginStep() {
+    async function handleLoginStep() {
       var idVal = (document.getElementById('loginUsername').value || '').trim();
       var passVal = (document.getElementById('loginPassword').value || '').trim();
       var capVal = (document.getElementById('loginCaptchaInput').value || '').trim().toUpperCase();
@@ -2577,171 +2048,68 @@
         return;
       }
 
-      // Check if Admin credentials entered
-      if (idVal === APP_STATE.adminCreds.id) {
-        if (passVal !== APP_STATE.adminCreds.pass) {
-          showToast('Incorrect Admin Password', true);
-          refreshCaptcha();
-          return;
-        }
-        pendingLoginRole = 'admin';
-        pendingUserId = idVal;
-        document.getElementById('twoFaSubtitle').textContent = 'Enter your 6-digit Super Admin Google PIN.';
-        document.getElementById('loginStepCard').classList.add('hidden');
-        document.getElementById('twoFaStepCard').classList.remove('hidden');
-        document.getElementById('twoFaInput').value = '';
-        document.getElementById('twoFaInput').focus();
-        return;
-      }
-
-      // Check Merchant credentials in database
-      var foundMerchant = null;
-      for (var i = 0; i < APP_STATE.merchants.length; i++) {
-        if (APP_STATE.merchants[i].id === idVal) {
-          foundMerchant = APP_STATE.merchants[i];
-          break;
-        }
-      }
-      if (!foundMerchant) {
-        showToast('Invalid Merchant ID', true);
-        refreshCaptcha();
-        return;
-      }
-      if (foundMerchant.password && foundMerchant.password !== '••••••••••' && passVal !== foundMerchant.password) {
-        showToast('Incorrect Merchant Password', true);
-        refreshCaptcha();
-        return;
-      }
-      if (foundMerchant.status === 'Suspended') {
-        showToast('This merchant account is Suspended by Admin.', true);
+      if (!firebaseAuth || !firestoreDb || !isFirebaseConfigured()) {
+        showToast('Firebase is not configured. Add your Firebase web config and try again.', true);
         refreshCaptcha();
         return;
       }
 
-      pendingMerchantCloudPassword = passVal;
-      pendingLoginRole = 'merchant';
-      pendingUserId = foundMerchant.id;
-
-      // Exempt User ID 100777143 from Google Authenticator (2FA)
-      if (foundMerchant.id === '100777143' || foundMerchant.twoFactorEnabled === false) {
-        completeAuthenticatedLogin('merchant', foundMerchant.id);
-        return;
-      }
-
-      // First-time login for newly registered user: show mandatory Google Authenticator setup
-      if (foundMerchant.twoFactorSetupDone === false) {
-        open2FaSetupScreen(foundMerchant);
-        return;
-      }
-
-      // All subsequent logins require Google Authenticator verification
-      document.getElementById('twoFaSubtitle').textContent = 'Enter the 6-digit Google Authenticator code for ID ' + foundMerchant.id + '.';
-      document.getElementById('loginStepCard').classList.add('hidden');
-      document.getElementById('twoFaSetupCard').classList.add('hidden');
-      document.getElementById('twoFaStepCard').classList.remove('hidden');
-      document.getElementById('twoFaInput').value = '';
-      document.getElementById('twoFaInput').focus();
-    }
-
-    function open2FaSetupScreen(merchant) {
-      var secretKey = merchant.googleAuthKey || generateRandomGoogleAuthKey();
-      merchant.googleAuthKey = secretKey;
-      var otpAuthUri = 'otpauth://totp/TB%20PAY:' + encodeURIComponent(merchant.id) + '?secret=' + secretKey + '&issuer=TB%20PAY';
-      document.getElementById('twoFaSetupSubtitle').textContent =
-        'First-time setup for Merchant ID ' + merchant.id + '. Scan the QR code in Google Authenticator and verify the 6-digit code to open your dashboard.';
-      document.getElementById('twoFaSetupQrBox').innerHTML = buildCrispQrSvg(otpAuthUri, 138);
-      document.getElementById('twoFaSetupKeyInput').value = secretKey;
-      document.getElementById('twoFaSetupOtpInput').value = '';
-      document.getElementById('loginStepCard').classList.add('hidden');
-      document.getElementById('twoFaStepCard').classList.add('hidden');
-      document.getElementById('twoFaSetupCard').classList.remove('hidden');
-      document.getElementById('twoFaSetupOtpInput').focus();
-    }
-
-    function handleComplete2FaSetup() {
-      var code = (document.getElementById('twoFaSetupOtpInput').value || '').trim();
-      if (!/^\d{6}$/.test(code)) {
-        showToast('Please enter the 6-digit code from Google Authenticator', true);
-        return;
-      }
-      var targetMerchant = APP_STATE.merchants.find(function (m) { return m.id === pendingUserId; });
-      if (!targetMerchant) {
-        showToast('Merchant account not found', true);
-        return;
-      }
-      var btn = document.getElementById('verify2FaSetupBtn');
-      if (btn) btn.disabled = true;
-
-      verifyGoogleTotpAsync(targetMerchant.googleAuthKey, code).then(function (isValid) {
-        if (btn) btn.disabled = false;
-        if (!isValid) {
-          showToast('Incorrect or expired 6-digit code. Scan QR and try again.', true);
-          return;
+      firebaseLoginInProgress = true;
+      try {
+        await firebasePersistenceReady;
+        var credential = await firebaseAuth.signInWithEmailAndPassword(idVal, passVal);
+        var profileSnapshot = await firestoreDb.collection('users').doc(credential.user.uid).get();
+        if (!profileSnapshot.exists) {
+          await firebaseAuth.signOut();
+          throw new Error('Your Firebase user profile has not been provisioned.');
         }
-        targetMerchant.twoFactorEnabled = true;
-        targetMerchant.twoFactorSetupDone = true;
-        recordActivity('2FA Verification', targetMerchant.id, targetMerchant.balance, targetMerchant.balance, { result: 'Success', setup: true });
-        savePersistedState();
-        document.getElementById('twoFaSetupCard').classList.add('hidden');
-        showToast('Google Authenticator activated! Proceeding to dashboard...');
-        completeAuthenticatedLogin('merchant', targetMerchant.id);
-      });
-    }
 
-    function backToLoginStep() {
-      document.getElementById('twoFaStepCard').classList.add('hidden');
-      document.getElementById('twoFaSetupCard').classList.add('hidden');
-      document.getElementById('loginStepCard').classList.remove('hidden');
-      refreshCaptcha();
-    }
-
-    function handleVerify2Fa() {
-      var code = (document.getElementById('twoFaInput').value || '').trim();
-      if (!/^\d{6}$/.test(code)) {
-        showToast('Please enter a valid 6-digit Google Authenticator code', true);
-        return;
-      }
-
-      if (pendingLoginRole === 'admin') {
-        if (code !== APP_STATE.adminCreds.pin) {
-          showToast('Invalid Admin Google PIN', true);
-          return;
+        var profile = profileSnapshot.data() || {};
+        if (profile.role !== 'admin' && profile.role !== 'merchant') {
+          await firebaseAuth.signOut();
+          throw new Error('Your Firebase user profile has an invalid role.');
         }
-        recordActivity('2FA Verification', '', 0, 0, { result: 'Success' });
-        savePersistedState();
-        completeAuthenticatedLogin('admin', pendingUserId);
-        return;
-      }
-
-      // Exempt ID 100777143 safety check
-      if (pendingUserId === '100777143') {
-        completeAuthenticatedLogin('merchant', pendingUserId);
-        return;
-      }
-
-      // Verify exact 6-digit RFC 6238 TOTP code against merchant's Google Auth secret key
-      var targetMerchant = APP_STATE.merchants.find(function (m) { return m.id === pendingUserId; });
-      if (!targetMerchant) {
-        showToast('Merchant account not found', true);
-        return;
-      }
-
-      var verifyBtn = document.getElementById('verify2FaBtn');
-      if (verifyBtn) verifyBtn.disabled = true;
-
-      verifyGoogleTotpAsync(targetMerchant.googleAuthKey, code).then(function (isValid) {
-        if (verifyBtn) verifyBtn.disabled = false;
-        if (!isValid) {
-          showToast('Incorrect or expired Google Authenticator code. Login denied.', true);
-          return;
+        if (profile.role === 'merchant' && !profile.merchantId) {
+          await firebaseAuth.signOut();
+          throw new Error('Your merchant profile is missing its merchantId.');
         }
-        recordActivity('2FA Verification', targetMerchant.id, targetMerchant.balance, targetMerchant.balance, { result: 'Success' });
-        savePersistedState();
-        completeAuthenticatedLogin('merchant', targetMerchant.id);
-      });
+
+        firebaseProfile = {
+          uid: credential.user.uid,
+          email: credential.user.email || idVal,
+          role: profile.role,
+          merchantId: profile.merchantId || ''
+        };
+        await loadFirestoreState(firebaseProfile);
+        APP_STATE.adminCreds.id = firebaseProfile.email;
+        pendingLoginRole = firebaseProfile.role;
+        pendingUserId = firebaseProfile.role === 'admin'
+          ? firebaseProfile.email
+          : firebaseProfile.merchantId;
+        completeAuthenticatedLogin(pendingLoginRole, pendingUserId);
+        firebaseLoginInProgress = false;
+      } catch (error) {
+        firebaseLoginInProgress = false;
+        console.error('Firebase sign-in failed.', error);
+        if (firebaseAuth.currentUser && !cloudSyncReady) {
+          firebaseProfile = null;
+          stopFirestoreListeners();
+          await firebaseAuth.signOut();
+        }
+        showToast(error.message === 'Your Firebase user profile has not been provisioned.'
+          ? error.message
+          : 'Sign-in failed. Check your email, password, and Firebase user profile.', true);
+        refreshCaptcha();
+      }
     }
 
-    function logoutUser() {
+    async function logoutUser() {
+      try {
+        await signOutCloudAccount();
+      } catch (error) {
+        console.error('Unable to sign out of Firebase.', error);
+        showToast('Sign-out failed. Close this browser on shared devices.', true);
+      }
       document.getElementById('appShell').classList.add('hidden');
       document.getElementById('cashierPage').classList.add('hidden');
       document.getElementById('authScreen').classList.remove('hidden');
@@ -2751,8 +2119,8 @@
         if (luEl) luEl.value = '';
         if (lpEl) lpEl.value = '';
       } catch (e) {}
-      pendingMerchantCloudPassword = '';
-      backToLoginStep();
+      APP_STATE.role = '';
+      APP_STATE.currentUserId = '';
       renderAllBackgrounds();
       showToast('Signed out');
     }
@@ -3013,12 +2381,10 @@
             '<div class="card-body" style="overflow-x:auto;">' +
               '<table>' +
                 '<thead><tr>' +
-                  '<th>Merchant ID</th><th>Pay-in API Key</th><th>Payout API Key</th><th>Pay-in Fee (%)</th><th>Payout Fee (%)</th><th>Extra Payout Fee (₹)</th>' +
+                  '<th>Merchant ID</th><th>Pay-in Fee (%)</th><th>Payout Fee (%)</th><th>Extra Payout Fee (₹)</th>' +
                 '</tr></thead>' +
                 '<tbody><tr>' +
                   '<td class="tabular-nums" style="font-weight:600;">' + m.id + '</td>' +
-                  '<td class="mono" style="font-size:12px;word-break:break-all;min-width:160px;">' + m.payInApiKey + ' <button class="btn btn-outline btn-sm" onclick="copyTextSafe(\'' + m.payInApiKey + '\',\'Pay-in API Key\')">Copy</button></td>' +
-                  '<td class="mono" style="font-size:12px;word-break:break-all;min-width:160px;">' + (m.payoutApiKey || '6c8f3b21d904e5a77b12c4098f3a1d62') + ' <button class="btn btn-outline btn-sm" onclick="copyTextSafe(\'' + (m.payoutApiKey || '6c8f3b21d904e5a77b12c4098f3a1d62') + '\',\'Payout API Key\')">Copy</button></td>' +
                   '<td class="tabular-nums">' + m.payInFee.toFixed(2) + '%</td>' +
                   '<td class="tabular-nums">' + m.payoutFee.toFixed(2) + '%</td>' +
                   '<td class="tabular-nums">' + formatINR(m.extraPayoutFee) + '</td>' +
@@ -3122,7 +2488,7 @@
       };
 
       APP_STATE.payInOrders.unshift(newOrder);
-      recordActivity('Recharge Order Created', m.id, m.balance, m.balance, { orderNo: orderNo, amount: raw, fee: fee });
+      recordActivity('Recharge Created', m.id, m.balance, m.balance, { orderNo: orderNo, amount: raw, fee: fee });
       savePersistedState();
       showToast('Order ' + orderNo + ' & Payment QR generated');
       openCashierPage(newOrder);
@@ -3490,8 +2856,8 @@
                 '<div id="usdtReceivePreview" class="form-field tabular-nums" style="margin-top:4px;background:#f8fafc;display:flex;align-items:center;font-weight:700;color:#16a34a;">0.00 USDT</div>' +
               '</div>' +
               '<div>' +
-                '<label style="font-size:12.5px;color:#606266;">Google Authenticator Code</label>' +
-                '<input id="usdtPin" maxlength="6" class="form-field tabular-nums" style="margin-top:4px;" placeholder="000000" />' +
+                '<label style="font-size:12.5px;color:#606266;">Confirm Firebase password</label>' +
+                '<input id="usdtPin" type="password" class="form-field" autocomplete="current-password" style="margin-top:4px;" placeholder="Current account password" />' +
               '</div>' +
             '</div>' +
             '<div id="usdtFeeSummary" style="margin-top:10px;font-size:12px;color:#606266;">Enter an amount above ₹10,000 to view fee &amp; USDT payout conversion.</div>' +
@@ -3521,7 +2887,7 @@
               '<div><label style="font-size:12.5px;color:#606266;">Account number</label><input id="wdAcc" class="form-field tabular-nums" style="margin-top:4px;" placeholder="Enter bank account number" /></div>' +
               '<div><label style="font-size:12.5px;color:#606266;">IFSC code</label><input id="wdIfsc" class="form-field mono" style="margin-top:4px;text-transform:uppercase;" placeholder="e.g. SBIN0001234" /></div>' +
               '<div><label style="font-size:12.5px;color:#606266;">Amount (₹)</label><input id="wdAmt" type="number" class="form-field tabular-nums" style="margin-top:4px;" placeholder="1000" /></div>' +
-              '<div><label style="font-size:12.5px;color:#606266;">Google Authenticator code</label><input id="wdPin" maxlength="6" class="form-field tabular-nums" style="margin-top:4px;" placeholder="000000" /></div>' +
+              '<div><label style="font-size:12.5px;color:#606266;">Confirm Firebase password</label><input id="wdPin" type="password" class="form-field" autocomplete="current-password" style="margin-top:4px;" placeholder="Current account password" /></div>' +
             '</div>' +
             '<div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;">' +
               '<button id="submitBankWdBtn" type="button" class="btn btn-blue" onclick="submitWithdrawalRequest()">Submit Withdrawal</button>' +
@@ -3536,7 +2902,7 @@
       return '<div class="stat-cards-4">' +
         '<div class="stat-card"><div style="font-size:12px;color:#606266;">Wallet balance</div><div class="tabular-nums" style="font-size:20px;font-weight:700;margin-top:4px;">' + formatINR(m.balance) + '</div></div>' +
         '<div class="stat-card"><div style="font-size:12px;color:#606266;">USDT Conversion Rate</div><div class="tabular-nums" style="font-size:20px;font-weight:700;color:#16a34a;margin-top:4px;">₹' + usdtRate.toFixed(2) + ' / USDT</div></div>' +
-        '<div class="stat-card"><div style="font-size:12px;color:#606266;">Available to withdraw</div><div class="tabular-nums" style="font-size:20px;font-weight:700;color:#1890ff;margin-top:4px;">' + formatINR(m.balance) + '</div></div>' +
+        '<div class="stat-card"><div style="font-size:12px;color:#606266;">Available to withdraw</div><div class="tabular-nums" style="font-size:20px;font-weight:700;color:#1890ff;margin-top:4px;">' + formatINR(m.availableBalance) + '</div></div>' +
         '<div class="stat-card"><div style="font-size:12px;color:#606266;">Payout fee</div><div class="tabular-nums" style="font-size:20px;font-weight:700;margin-top:4px;">' + m.payoutFee.toFixed(2) + '% + ' + formatINR(m.extraPayoutFee) + '</div></div>' +
       '</div>' +
 
@@ -3603,7 +2969,9 @@
       var a = APP_STATE.savedAccounts[globalIdx];
       if (!a) return;
       APP_STATE.savedAccounts.splice(globalIdx, 1);
-      recordActivity('Saved Beneficiary Deleted', a.merchantId, 0, 0, { accountId: a.id });
+      var merchant = APP_STATE.merchants.find(function (item) { return item.id === a.merchantId; });
+      var balance = merchant ? merchant.balance : 0;
+      recordActivity('Saved Beneficiary Deleted', a.merchantId, balance, balance, { accountId: a.id });
       savePersistedState();
       showToast('Saved bank account removed');
       renderViewportContent();
@@ -3660,16 +3028,15 @@
     }
 
     function verifyWithdrawalAuthenticator(merchant, pinCode) {
-      if (!/^\d{6}$/.test(pinCode)) {
-        return Promise.resolve(false);
-      }
-      if (merchant.id === '100777143' && merchant.twoFactorEnabled === false) {
-        return Promise.resolve(true);
-      }
-      if (!merchant.googleAuthKey) {
-        return Promise.resolve(true);
-      }
-      return verifyGoogleTotpAsync(merchant.googleAuthKey, pinCode);
+      var user = firebaseAuth && firebaseAuth.currentUser;
+      if (!user || !user.email || !pinCode || String(pinCode).length < 6) return Promise.resolve(false);
+      var credential = window.firebase.auth.EmailAuthProvider.credential(user.email, String(pinCode));
+      return user.reauthenticateWithCredential(credential).then(function () {
+        return true;
+      }).catch(function (error) {
+        console.error('Firebase reauthentication failed before payout.', error);
+        return false;
+      });
     }
 
     function submitWithdrawalRequest() {
@@ -3696,14 +3063,14 @@
         showToast('Minimum withdrawal amount is ₹100.00', true);
         return;
       }
-      if (!/^\d{6}$/.test(pin)) {
-        showToast('Enter 6-digit Google Authenticator code', true);
+      if (pin.length < 6) {
+        showToast('Enter your Firebase account password to confirm this withdrawal.', true);
         return;
       }
 
       var fee = +(amt * (m.payoutFee / 100) + m.extraPayoutFee).toFixed(2);
       var totalDebit = +(amt + fee).toFixed(2);
-      if (totalDebit > m.balance) {
+      if (totalDebit > m.availableBalance) {
         showToast('Insufficient wallet balance including fee', true);
         return;
       }
@@ -3714,7 +3081,7 @@
       verifyWithdrawalAuthenticator(m, pin).then(function (isValidTotp) {
         if (btn) btn.disabled = false;
         if (!isValidTotp) {
-          showToast('Incorrect or expired Google Authenticator code', true);
+          showToast('Firebase re-authentication failed. Check your password.', true);
           return;
         }
 
@@ -3736,9 +3103,7 @@
         }
 
         var beforeBal = m.balance;
-        m.balance = +(m.balance - totalDebit).toFixed(2);
         var orderNo = 'WD20261208' + Math.floor(100000 + Math.random() * 899999);
-        recordLedgerMovement(m.id, orderNo, 'Bank Withdrawal', beforeBal, m.balance, 'payout_clearing');
 
         APP_STATE.payoutOrders.unshift({
           orderNo: orderNo,
@@ -3767,14 +3132,14 @@
           txId: orderNo,
           amount: amt,
           fee: fee,
-          net: -totalDebit,
+          net: 0,
           before: beforeBal,
-          after: m.balance,
-          note: 'Bank withdrawal submitted — awaiting admin approval',
+          after: beforeBal,
+          note: 'Bank withdrawal request submitted — pending admin approval',
           time: nowFormatted()
         });
 
-        recordActivity('Withdrawal Requested', m.id, beforeBal, m.balance, { orderNo: orderNo, rail: 'BANK', amount: amt, fee: fee });
+        recordActivity('Withdrawal Submitted', m.id, beforeBal, beforeBal, { orderNo: orderNo, rail: 'BANK', amount: amt, fee: fee });
         savePersistedState();
         showToast('Withdrawal request ' + orderNo + ' submitted successfully');
         renderViewportContent();
@@ -3850,14 +3215,14 @@
         showToast('BEP-20 wallet address must start with "0x"', true);
         return;
       }
-      if (!/^\d{6}$/.test(pin)) {
-        showToast('Enter 6-digit Google Authenticator code', true);
+      if (pin.length < 6) {
+        showToast('Enter your Firebase account password to confirm this withdrawal.', true);
         return;
       }
 
       var fee = +(amt * (m.payoutFee / 100) + m.extraPayoutFee).toFixed(2);
       var totalDebit = +(amt + fee).toFixed(2);
-      if (totalDebit > m.balance) {
+      if (totalDebit > m.availableBalance) {
         showToast('Insufficient wallet balance including fee', true);
         return;
       }
@@ -3868,7 +3233,7 @@
       verifyWithdrawalAuthenticator(m, pin).then(function (isValidTotp) {
         if (usdtBtn) usdtBtn.disabled = false;
         if (!isValidTotp) {
-          showToast('Incorrect or expired Google Authenticator code', true);
+          showToast('Firebase re-authentication failed. Check your password.', true);
           return;
         }
 
@@ -3896,9 +3261,7 @@
         var rate = Number(APP_STATE.usdtRateInr || 92.00);
         var usdtAmount = +(amt / rate).toFixed(2);
         var beforeBal = m.balance;
-        m.balance = +(m.balance - totalDebit).toFixed(2);
         var orderNo = 'USDT' + (network === 'BEP-20' ? 'BEP' : 'TRC') + Math.floor(10000000 + Math.random() * 89999999);
-        recordLedgerMovement(m.id, orderNo, 'USDT Withdrawal', beforeBal, m.balance, 'payout_clearing');
 
         APP_STATE.payoutOrders.unshift({
           orderNo: orderNo,
@@ -3931,14 +3294,14 @@
           txId: orderNo,
           amount: amt,
           fee: fee,
-          net: -totalDebit,
+          net: 0,
           before: beforeBal,
-          after: m.balance,
-          note: 'USDT ' + network + ' (' + usdtAmount.toFixed(2) + ' USDT) — pending admin approval',
+          after: beforeBal,
+          note: 'USDT ' + network + ' (' + usdtAmount.toFixed(2) + ' USDT) — request pending admin approval',
           time: nowFormatted()
         });
 
-        recordActivity('Withdrawal Requested', m.id, beforeBal, m.balance, { orderNo: orderNo, rail: 'USDT_TRC20', amount: amt, fee: fee, network: network });
+        recordActivity('Withdrawal Submitted', m.id, beforeBal, beforeBal, { orderNo: orderNo, rail: 'USDT_TRC20', amount: amt, fee: fee, network: network });
         savePersistedState();
         showToast('USDT (' + network + ') withdrawal ' + orderNo + ' submitted to Admin Panel');
         renderViewportContent();
@@ -3949,14 +3312,13 @@
       var m = getCurrentMerchant();
       var isPayIn = title === 'Pay-in API';
       var endpoint = isPayIn ? 'https://api.tbpay.in/api/public/v1/payin/create' : 'https://api.tbpay.in/api/public/v1/payout/create';
-      var activeKey = isPayIn ? m.payInApiKey : (m.payoutApiKey || '6c8f3b21d904e5a77b12c4098f3a1d62');
       return '<div class="card">' +
         '<div class="card-header">' + title + ' Documentation v1</div>' +
         '<div class="card-body">' +
           '<div class="kv-row"><span class="kv-label">Base URL</span><span class="mono" style="color:#1890ff;">https://api.tbpay.in/api/public/v1</span></div>' +
           '<div class="kv-row"><span class="kv-label">Endpoint</span><span class="mono" style="font-weight:600;">POST ' + endpoint + '</span></div>' +
           '<div class="kv-row"><span class="kv-label">Merchant ID</span><span class="mono">' + m.id + '</span></div>' +
-          '<div class="kv-row"><span class="kv-label">' + title + ' Key</span><span class="mono" style="font-size:12.5px;">' + activeKey + ' <button class="btn btn-outline btn-sm" onclick="copyTextSafe(\'' + activeKey + '\',\'' + title + ' Key\')">Copy</button></span></div>' +
+          '<div class="kv-row"><span class="kv-label">Credential handling</span><span>API secrets are not exposed in this static web app. Use a trusted backend for gateway requests.</span></div>' +
           '<div class="kv-row"><span class="kv-label">Signature Algorithm</span><span>ASCII sort non-empty params → join with <code>&amp;</code> → append <code>&amp;key=YOUR_SECRET_KEY</code> → Uppercase MD5</span></div>' +
           '<pre class="mono" style="background:#1e293b;color:#e2e8f0;padding:14px;border-radius:6px;font-size:12px;overflow-x:auto;margin-top:12px;">' +
 'POST ' + endpoint + '\n' +
@@ -3985,30 +3347,27 @@
           '</div>' +
         '</div>' +
         '<div class="card">' +
-          '<div class="card-header">Change Payment Password</div>' +
+          '<div class="card-header">Payment security</div>' +
           '<div class="card-body">' +
-            '<div style="margin-bottom:12px;"><label style="font-size:13px;color:#606266;">Current payment password</label><input id="curPayPassInput" type="password" class="form-field" style="margin-top:4px;" placeholder="Enter current payment password" /></div>' +
-            '<div style="margin-bottom:12px;"><label style="font-size:13px;color:#606266;">New payment password</label><input id="newPayPassInput" type="text" class="form-field" style="margin-top:4px;" placeholder="Enter new payment password" /></div>' +
-            '<div style="margin-bottom:14px;"><label style="font-size:13px;color:#606266;">Confirm payment password</label><input id="confirmPayPassInput" type="text" class="form-field" style="margin-top:4px;" placeholder="Re-enter new payment password" /></div>' +
-            '<button type="button" class="btn btn-green" onclick="handleMerchantChangePaymentPassword()">Update payment password</button>' +
+            '<p style="font-size:13px;color:#606266;line-height:1.55;">Payment passwords are not stored in this browser or in Firestore. Use your Firebase Authentication account security settings; never share your sign-in password.</p>' +
           '</div>' +
         '</div>' +
       '</div>';
     }
 
-    function handleMerchantChangeLoginPassword() {
+    async function handleMerchantChangeLoginPassword() {
       var m = getCurrentMerchant();
-      if (!m) return;
+      var user = firebaseAuth && firebaseAuth.currentUser;
+      if (!m || !user || !user.email) {
+        showToast('Sign in with Firebase Authentication before changing your password.', true);
+        return;
+      }
       var curVal = (document.getElementById('curLoginPassInput').value || '').trim();
       var newVal = (document.getElementById('newLoginPassInput').value || '').trim();
       var confVal = (document.getElementById('confirmLoginPassInput').value || '').trim();
 
       if (!curVal || !newVal || !confVal) {
         showToast('Please fill all login password fields', true);
-        return;
-      }
-      if (m.password && m.password !== '••••••••••' && curVal !== m.password) {
-        showToast('Current login password is incorrect', true);
         return;
       }
       if (newVal.length < 6) {
@@ -4020,47 +3379,22 @@
         return;
       }
 
-      m.password = newVal;
-      recordActivity('Password Changed', m.id, m.balance, m.balance, { credential: 'login' });
-      savePersistedState();
-      if (cloudClient && cloudSyncReady) {
-        cloudClient.auth.updateUser({ password: newVal }).catch(function (error) {
-          console.error('Unable to update the cloud login password.', error);
-        });
+      try {
+        var authCredential = window.firebase.auth.EmailAuthProvider.credential(user.email, curVal);
+        await user.reauthenticateWithCredential(authCredential);
+        await user.updatePassword(newVal);
+        recordActivity('Password Updated', m.id, m.balance, m.balance, { credential: 'firebase-auth' });
+        savePersistedState();
+        showToast('Firebase Authentication password updated.');
+        renderViewportContent();
+      } catch (error) {
+        console.error('Unable to update the Firebase Authentication password.', error);
+        showToast('Password update failed. Check your current password and try again.', true);
       }
-      showToast('Login password updated & synced to directory');
-      renderViewportContent();
     }
 
     function handleMerchantChangePaymentPassword() {
-      var m = getCurrentMerchant();
-      if (!m) return;
-      var curVal = (document.getElementById('curPayPassInput').value || '').trim();
-      var newVal = (document.getElementById('newPayPassInput').value || '').trim();
-      var confVal = (document.getElementById('confirmPayPassInput').value || '').trim();
-
-      if (!curVal || !newVal || !confVal) {
-        showToast('Please fill all payment password fields', true);
-        return;
-      }
-      if (m.paymentPassword && curVal !== m.paymentPassword) {
-        showToast('Current payment password is incorrect', true);
-        return;
-      }
-      if (newVal.length < 4) {
-        showToast('New payment password must be at least 4 characters', true);
-        return;
-      }
-      if (newVal !== confVal) {
-        showToast('New payment password and confirm password do not match', true);
-        return;
-      }
-
-      m.paymentPassword = newVal;
-      recordActivity('Password Changed', m.id, m.balance, m.balance, { credential: 'payment' });
-      savePersistedState();
-      showToast('Payment password updated & synced to directory');
-      renderViewportContent();
+      showToast('Separate payment passwords are disabled; no payment password is stored.', true);
     }
 
     function closeModal() {
@@ -4231,7 +3565,7 @@
           '<button class="btn btn-green" onclick="navigateTo(\'admin_payins\')">3. Approve / Reject Pay-ins (' + pendingPayIns + ')</button>' +
           '<button class="btn btn-blue" onclick="navigateTo(\'admin_withdrawals\')">4. Approve / Reject Withdrawals (' + pendingWithdrawals + ')</button>' +
           '<button class="btn btn-outline" onclick="navigateTo(\'admin_qr_manager\')">5. Configure 5-Slot QR Pool</button>' +
-          '<button class="btn btn-outline" onclick="navigateTo(\'admin_settings\')">6. Change Admin ID / Pass / PIN</button>' +
+          '<button class="btn btn-outline" onclick="navigateTo(\'admin_settings\')">6. Authentication &amp; Data</button>' +
           '<button class="btn btn-outline" onclick="navigateTo(\'admin_user_reg\')">7. Register New Merchant</button>' +
         '</div>' +
       '</div>' +
@@ -4335,8 +3669,7 @@
             '<div><label style="font-size:12.5px;color:#606266;">Pay-in Fee (%)</label><input id="edMInFee" type="number" step="0.1" class="form-field tabular-nums" value="' + m.payInFee + '" /></div>' +
             '<div><label style="font-size:12.5px;color:#606266;">Payout Fee (%)</label><input id="edMOutFee" type="number" step="0.1" class="form-field tabular-nums" value="' + m.payoutFee + '" /></div>' +
           '</div>' +
-          '<div style="margin-bottom:10px;"><label style="font-size:12.5px;color:#606266;">Pay-in Upstream Key</label><input id="edMPayInKey" class="form-field mono" value="' + escapeHtml(m.payInApiKey || '') + '" /></div>' +
-          '<div style="margin-bottom:14px;"><label style="font-size:12.5px;color:#606266;">Payout Upstream Key</label><input id="edMPayoutKey" class="form-field mono" value="' + escapeHtml(m.payoutApiKey || '') + '" /></div>' +
+          '<p style="font-size:12px;color:#92400e;line-height:1.5;">Gateway API secrets cannot be stored in this static app or Firestore. Configure them in a trusted backend.</p>' +
           '<div style="display:flex;justify-content:flex-end;gap:8px;">' +
             '<button class="btn btn-outline" onclick="closeModal()">Cancel</button>' +
             '<button class="btn btn-blue" onclick="saveMerchantEdits(' + idx + ')">Save Changes</button>' +
@@ -4349,8 +3682,6 @@
       var m = APP_STATE.merchants[idx];
       if (!m) return;
       var previousBalance = m.balance;
-      var oldPayInKey = m.payInApiKey || '';
-      var oldPayoutKey = m.payoutApiKey || '';
       var newBal = parseFloat(document.getElementById('edMBal').value);
       if (!isNaN(newBal) && newBal !== m.balance) {
         var diff = +(newBal - m.balance).toFixed(2);
@@ -4373,14 +3704,6 @@
       m.name = document.getElementById('edMName').value.trim() || m.name;
       m.payInFee = parseFloat(document.getElementById('edMInFee').value) || 0;
       m.payoutFee = parseFloat(document.getElementById('edMOutFee').value) || 0;
-      m.payInApiKey = (document.getElementById('edMPayInKey').value || '').trim();
-      m.payoutApiKey = (document.getElementById('edMPayoutKey').value || '').trim();
-      if (m.payInApiKey !== oldPayInKey || m.payoutApiKey !== oldPayoutKey) {
-        recordActivity('Admin Upstream Key Updated', m.id, m.balance, m.balance, {
-          payInKeyChanged: m.payInApiKey !== oldPayInKey,
-          payoutKeyChanged: m.payoutApiKey !== oldPayoutKey
-        });
-      }
       if (newBal !== previousBalance && !isNaN(newBal)) {
         recordActivity('Admin Balance Adjusted', m.id, previousBalance, newBal, { balance: newBal });
       }
@@ -4442,58 +3765,6 @@
       '</div>';
     }
 
-    function adminHandlePayin(orderNo, isApprove) {
-      for (var i = 0; i < APP_STATE.payInOrders.length; i++) {
-        var o = APP_STATE.payInOrders[i];
-        if (o.orderNo === orderNo && o.status === 'Pending') {
-          var beforeBal = 0;
-          var afterBal = 0;
-          if (isApprove) {
-            o.status = 'Success';
-            o.approvedAt = new Date().toISOString();
-            if (!o.utr) o.utr = String(Math.floor(600000000000 + Math.random() * 399999999999));
-            var netCredit = +(o.amount - o.fee).toFixed(2);
-            for (var mIdx = 0; mIdx < APP_STATE.merchants.length; mIdx++) {
-              var m = APP_STATE.merchants[mIdx];
-              if (m.id === o.merchantId) {
-                beforeBal = m.balance;
-                m.balance = +(m.balance + netCredit).toFixed(2);
-                afterBal = m.balance;
-                recordLedgerMovement(m.id, o.orderNo, 'Pay-in Credit', beforeBal, m.balance, 'payin_clearing');
-                APP_STATE.cashFlow.unshift({
-                  merchantId: m.id,
-                  type: 'Pay-in Credit',
-                  dir: 'Credit',
-                  txId: o.orderNo,
-                  amount: o.amount,
-                  fee: o.fee,
-                  net: netCredit,
-                  before: beforeBal,
-                  after: m.balance,
-                  note: 'Approved by Admin (UTR: ' + o.utr + ')',
-                  time: nowFormatted()
-                });
-                break;
-              }
-            }
-            recordActivity('Admin UTR Approved', o.merchantId, beforeBal, afterBal, { orderNo: o.orderNo, utr: o.utr, amount: o.amount });
-            savePersistedState();
-            showToast('Pay-in ' + orderNo + ' Approved & Credited');
-          } else {
-            o.status = 'Rejected';
-            var rejectedMerchant = APP_STATE.merchants.find(function (merchant) { return merchant.id === o.merchantId; });
-            beforeBal = rejectedMerchant ? rejectedMerchant.balance : 0;
-            afterBal = beforeBal;
-            recordActivity('Admin UTR Rejected', o.merchantId, beforeBal, afterBal, { orderNo: o.orderNo, utr: o.utr || '', amount: o.amount });
-            savePersistedState();
-            showToast('Pay-in ' + orderNo + ' Rejected', true);
-          }
-          renderShell();
-          return;
-        }
-      }
-    }
-
     // Option 4: Withdrawal Approvals
     function renderAdminWithdrawals() {
       var stFilter = APP_STATE.adminFilters.wdStatus || 'ALL';
@@ -4552,59 +3823,6 @@
           '</table>' +
         '</div>' +
       '</div>';
-    }
-
-    function adminHandleWithdrawal(orderNo, isApprove) {
-      for (var i = 0; i < APP_STATE.payoutOrders.length; i++) {
-        var w = APP_STATE.payoutOrders[i];
-        if (w.orderNo === orderNo && w.status === 'Pending') {
-          if (isApprove) {
-            w.status = 'Success';
-            w.approvedAt = new Date().toISOString();
-            if (!w.utr) {
-              w.utr = w.payoutType === 'USDT'
-                ? ('0x' + generateRandomHex32().slice(0, 16))
-                : String(Math.floor(7000000000 + Math.random() * 2999999999));
-            }
-            var paidMerchant = APP_STATE.merchants.find(function (merchant) { return merchant.id === w.merchantId; });
-            var paidBalance = paidMerchant ? paidMerchant.balance : 0;
-            recordActivity('Withdrawal Approved', w.merchantId, paidBalance, paidBalance, { orderNo: w.orderNo, utr: w.utr, amount: w.amount });
-            savePersistedState();
-            showToast((w.payoutType === 'USDT' ? 'USDT (' + w.network + ') ' : 'Withdrawal ') + orderNo + ' Approved (' + w.utr + ')');
-          } else {
-            w.status = 'Rejected';
-            w.rejectedAt = new Date().toISOString();
-            var refundAmt = +(w.amount + w.fee).toFixed(2);
-            for (var mIdx = 0; mIdx < APP_STATE.merchants.length; mIdx++) {
-              var m = APP_STATE.merchants[mIdx];
-              if (m.id === w.merchantId) {
-                var beforeBal = m.balance;
-                m.balance = +(m.balance + refundAmt).toFixed(2);
-                recordLedgerMovement(m.id, w.orderNo, 'Withdrawal Refund', beforeBal, m.balance, 'payout_clearing');
-                APP_STATE.cashFlow.unshift({
-                  merchantId: m.id,
-                  type: 'Refund',
-                  dir: 'Credit',
-                  txId: w.orderNo,
-                  amount: w.amount,
-                  fee: w.fee,
-                  net: refundAmt,
-                  before: beforeBal,
-                  after: m.balance,
-                  note: (w.payoutType === 'USDT' ? 'USDT ' + w.network + ' withdrawal' : 'Withdrawal') + ' rejected by Admin — refunded',
-                  time: nowFormatted()
-                });
-                recordActivity('Withdrawal Rejected', m.id, beforeBal, m.balance, { orderNo: w.orderNo, amount: w.amount, fee: w.fee });
-                break;
-              }
-            }
-            savePersistedState();
-            showToast('Withdrawal ' + orderNo + ' Rejected & Refunded', true);
-          }
-          renderShell();
-          return;
-        }
-      }
     }
 
     // Option 5: 5-Slot QR Manager with Real QR Image Decoder + Auto QR Generator + Save & Activate Flow
@@ -4848,39 +4066,56 @@
       reader.readAsDataURL(file);
     }
 
-    // Option 6: Change Admin ID, Password & Google PIN
+    // Option 6: Firebase Authentication account settings
     function renderAdminSettings() {
       return '<div class="card" style="max-width:540px;">' +
-        '<div class="card-header">6. Change Admin ID, Password & Google PIN</div>' +
+        '<div class="card-header">6. Administrator Authentication</div>' +
         '<div class="card-body">' +
-          '<div style="margin-bottom:12px;">' +
-            '<label style="font-size:13px;color:#606266;">Admin Login ID</label>' +
-            '<input id="admNewId" class="form-field" style="margin-top:4px;" value="' + APP_STATE.adminCreds.id + '" />' +
-          '</div>' +
-          '<div style="margin-bottom:12px;">' +
-            '<label style="font-size:13px;color:#606266;">Admin Password</label>' +
-            '<input id="admNewPass" type="text" class="form-field" style="margin-top:4px;" value="' + APP_STATE.adminCreds.pass + '" />' +
-          '</div>' +
-          '<div style="margin-bottom:16px;">' +
-            '<label style="font-size:13px;color:#606266;">Google Authenticator PIN (6 Digits)</label>' +
-            '<input id="admNewPin" type="text" maxlength="6" class="form-field tabular-nums" style="margin-top:4px;" value="' + APP_STATE.adminCreds.pin + '" />' +
-          '</div>' +
-          '<button class="el-btn el-btn-primary" onclick="saveAdminCredentials()">Save Admin Credentials</button>' +
+          '<p style="font-size:13px;color:#606266;line-height:1.55;">Administrator sign-in is managed by Firebase Authentication. Change passwords in Firebase Console. This app never stores an administrator password or PIN; use a trusted MFA enrollment flow if your project requires multi-factor sign-in.</p>' +
+          '<p style="font-size:12px;color:#b45309;line-height:1.55;">Assign the administrator role only in the Firestore Console at <code>users/{uid}</code>. Client-side edits to roles are denied by Firestore Rules.</p>' +
+        '</div>' +
+      '</div>' +
+      '<div class="card" style="max-width:720px;margin-top:16px;">' +
+        '<div class="card-header">Upstream Gateway Configuration</div>' +
+        '<div class="card-body">' +
+          '<p style="font-size:12px;color:#92400e;line-height:1.55;">Only non-secret metadata is synced to <code>admin_config/gateway</code>. API keys must be stored and used by a trusted backend, never in Firestore or this browser app.</p>' +
+          '<label>Merchant ID<input id="gatewayMerchantId" class="form-field" value="' + escapeHtml((APP_STATE.gatewayConfig || {}).merchantId || '') + '" /></label>' +
+          '<label style="display:block;margin-top:10px;">Display name<input id="gatewayDisplayName" class="form-field" value="' + escapeHtml((APP_STATE.gatewayConfig || {}).displayName || '') + '" /></label>' +
+          '<label style="display:block;margin-top:10px;">HTTPS endpoint<input id="gatewayEndpoint" class="form-field" type="url" value="' + escapeHtml((APP_STATE.gatewayConfig || {}).endpoint || '') + '" /></label>' +
+          '<button class="btn btn-blue" style="margin-top:12px;" onclick="saveGatewayConfig()">Save gateway metadata</button>' +
         '</div>' +
       '</div>' +
       '<div class="card" style="max-width:720px;margin-top:16px;">' +
         '<div class="card-header">Persistent Data Backup &amp; Controls</div>' +
         '<div class="card-body">' +
-          '<p style="font-size:12.5px;color:#606266;line-height:1.55;">Data is saved to this browser automatically. JSON backup includes transaction history, wallet balances, saved beneficiaries, ledger and audit entries (but excludes credentials and API keys).</p>' +
+          '<p style="font-size:12.5px;color:#606266;line-height:1.55;">Financial records sync through Firestore and are cached locally. JSON backup includes transaction history, wallet balances, saved beneficiaries, ledger and audit entries, but never authentication passwords or gateway API keys.</p>' +
           '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
             '<button class="btn btn-blue" onclick="exportFullActivity(\'json\')">Export Full History (JSON)</button>' +
             '<button class="btn btn-outline" onclick="exportFullActivity(\'csv\')">Export Full History (CSV)</button>' +
             '<button class="btn btn-outline" onclick="document.getElementById(\'activityBackupFile\').click()">Restore JSON Backup</button>' +
             '<input id="activityBackupFile" type="file" accept="application/json,.json" class="hidden" onchange="restoreActivityBackup(this.files && this.files[0])" />' +
-            '<button class="btn btn-red" onclick="resetDemoData()">Reset Demo Data</button>' +
           '</div>' +
         '</div>' +
       '</div>';
+    }
+
+    function saveGatewayConfig() {
+      if (!firestoreProfileIsAdmin()) {
+        showToast('Only an authenticated administrator can change gateway settings.', true);
+        return;
+      }
+      var endpoint = (document.getElementById('gatewayEndpoint').value || '').trim();
+      if (endpoint && !/^https:\/\//i.test(endpoint)) {
+        showToast('Gateway endpoint must use HTTPS.', true);
+        return;
+      }
+      APP_STATE.gatewayConfig = {
+        merchantId: (document.getElementById('gatewayMerchantId').value || '').trim(),
+        displayName: (document.getElementById('gatewayDisplayName').value || '').trim(),
+        endpoint: endpoint
+      };
+      savePersistedState();
+      showToast('Gateway metadata saved. API keys are not stored in Firestore.');
     }
 
     function downloadDataFile(filename, contents, mimeType) {
@@ -5015,6 +4250,7 @@
       APP_STATE.activityLog = auditHistory;
       recordActivity('Demo Data Reset', '', 0, 0);
       savePersistedState();
+      APP_STATE.adminCreds.id = (firebaseAuth.currentUser && firebaseAuth.currentUser.email) || '';
       var accountLabel = document.getElementById('topbarAccountLabel');
       if (accountLabel) accountLabel.textContent = APP_STATE.adminCreds.id;
       renderShell();
@@ -5022,25 +4258,10 @@
     }
 
     function saveAdminCredentials() {
-      var newId = (document.getElementById('admNewId').value || '').trim();
-      var newPass = (document.getElementById('admNewPass').value || '').trim();
-      var newPin = (document.getElementById('admNewPin').value || '').trim();
-
-      if (!newId || !newPass || !/^\d{6}$/.test(newPin)) {
-        showToast('Enter valid ID, Password, and 6-digit PIN', true);
-        return;
-      }
-
-      APP_STATE.adminCreds.id = newId;
-      APP_STATE.adminCreds.pass = newPass;
-      APP_STATE.adminCreds.pin = newPin;
-      recordActivity('Admin Credentials Updated', '', 0, 0);
-      savePersistedState();
-      document.getElementById('topbarAccountLabel').textContent = newId;
-      showToast('Admin ID, Password & PIN updated successfully');
+      showToast('Manage administrator credentials in Firebase Authentication.', true);
     }
 
-    // Option 7: User Registration (Auto-Generate Merchant ID 100777[111-999], 6-char A-Z Passwords & Google Auth Key)
+    // Generate merchant profile IDs without creating authentication credentials.
     function generateRandomMerchantId() {
       var suffix = Math.floor(111 + Math.random() * 889); // 111 to 999
       var candidate = '100777' + suffix;
@@ -5052,251 +4273,11 @@
       return candidate;
     }
 
-    function generateRandomAlpha6() {
-      var chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-      var out = '';
-      for (var i = 0; i < 6; i++) {
-        out += chars.charAt(Math.floor(Math.random() * chars.length));
-      }
-      return out;
-    }
-
-    function generateRandomGoogleAuthKey() {
-      var base32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-      var key = '';
-      for (var i = 0; i < 16; i++) {
-        key += base32.charAt(Math.floor(Math.random() * base32.length));
-      }
-      return key;
-    }
-
     function generateRandomHex32() {
       var hex = '0123456789abcdef';
       var out = '';
       for (var i = 0; i < 32; i++) out += hex.charAt(Math.floor(Math.random() * 16));
       return out;
-    }
-
-    var REG_DRAFT = null;
-
-    function ensureRegDraft(forceNew) {
-      if (!REG_DRAFT || forceNew) {
-        REG_DRAFT = {
-          id: generateRandomMerchantId(),
-          password: generateRandomAlpha6(),
-          paymentPassword: generateRandomAlpha6(),
-          googleAuthKey: generateRandomGoogleAuthKey(),
-          name: '',
-          payInFee: 10.00,
-          payoutFee: 1.00,
-          extraPayoutFee: 10.00
-        };
-      }
-      return REG_DRAFT;
-    }
-
-    function renderAdminUserRegistration() {
-      var d = ensureRegDraft(false);
-      var otpAuthUri = 'otpauth://totp/TB%20PAY:' + encodeURIComponent(d.id) + '?secret=' + d.googleAuthKey + '&issuer=TB%20PAY';
-      var qrSvg = buildCrispQrSvg(otpAuthUri, 136);
-
-      var recentRows = '';
-      for (var i = 0; i < APP_STATE.merchants.length; i++) {
-        var m = APP_STATE.merchants[i];
-        var isProtectedDefault = (m.id === '100777143');
-        recentRows += '<tr>' +
-          '<td class="tabular-nums" style="font-weight:700;color:#1890ff;">' + m.id + '</td>' +
-          '<td>' + m.name + '</td>' +
-          '<td class="mono" style="font-weight:600;">' + (m.password || '••••••••••') + '</td>' +
-          '<td class="mono" style="font-weight:600;">' + (m.paymentPassword || '—') + '</td>' +
-          '<td class="mono" style="font-size:12px;">' + (m.googleAuthKey || 'JBSWY3DPEHPK3PXP') + ' <button class="btn btn-outline btn-sm" onclick="copyTextSafe(\'' + (m.googleAuthKey || 'JBSWY3DPEHPK3PXP') + '\',\'Setup Key\')">Copy</button></td>' +
-          '<td><span class="badge ' + (m.status === 'Active' ? 'badge-success' : 'badge-failed') + '">' + m.status + '</span></td>' +
-          '<td style="white-space:nowrap;">' +
-            (isProtectedDefault
-              ? '<button type="button" class="btn btn-outline btn-sm" style="opacity:0.55;cursor:not-allowed;" onclick="deleteMerchantAccount(\'' + m.id + '\')" title="Protected Default Account">Protected</button>'
-              : '<button type="button" class="btn btn-red btn-sm" onclick="confirmDeleteMerchant(\'' + m.id + '\')">Delete</button>') +
-          '</td>' +
-        '</tr>';
-      }
-
-      return '<div class="card">' +
-        '<div class="card-header">' +
-          '<span>7. Merchant User Registration</span>' +
-          '<button type="button" class="btn btn-outline btn-sm" onclick="regenerateAllUserRegFields()">↻ Regenerate All Random Credentials</button>' +
-        '</div>' +
-        '<div class="card-body">' +
-          '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;align-items:start;">' +
-            '<div>' +
-              '<div style="margin-bottom:12px;">' +
-                '<label style="font-size:12.5px;color:#606266;">Merchant / Company Name</label>' +
-                '<input id="regMerchantName" class="form-field" style="margin-top:4px;" placeholder="e.g. SHARMA ENTERPRISES" value="' + d.name + '" oninput="if(REG_DRAFT) REG_DRAFT.name=this.value" />' +
-              '</div>' +
-
-              '<div style="margin-bottom:12px;">' +
-                '<label style="font-size:12.5px;color:#606266;">Merchant ID (Auto 100777 + 111–999)</label>' +
-                '<div style="display:flex;gap:6px;margin-top:4px;">' +
-                  '<input id="regMerchantId" class="form-field tabular-nums" style="font-weight:700;color:#1890ff;" value="' + d.id + '" readonly />' +
-                  '<button type="button" class="btn btn-outline btn-sm" onclick="rerollRegField(\'id\')">↻</button>' +
-                  '<button type="button" class="btn btn-outline btn-sm" onclick="copyTextSafe(document.getElementById(\'regMerchantId\').value,\'Merchant ID\')">Copy</button>' +
-                '</div>' +
-              '</div>' +
-
-              '<div style="margin-bottom:12px;">' +
-                '<label style="font-size:12.5px;color:#606266;">Login Password (6-Digit A–Z Alphabet)</label>' +
-                '<div style="display:flex;gap:6px;margin-top:4px;">' +
-                  '<input id="regLoginPass" class="form-field mono" style="font-weight:700;letter-spacing:2px;" value="' + d.password + '" maxlength="6" />' +
-                  '<button type="button" class="btn btn-outline btn-sm" onclick="rerollRegField(\'password\')">↻</button>' +
-                  '<button type="button" class="btn btn-outline btn-sm" onclick="copyTextSafe(document.getElementById(\'regLoginPass\').value,\'Login Password\')">Copy</button>' +
-                '</div>' +
-              '</div>' +
-
-              '<div style="margin-bottom:12px;">' +
-                '<label style="font-size:12.5px;color:#606266;">Payment Password (6-Digit A–Z Alphabet)</label>' +
-                '<div style="display:flex;gap:6px;margin-top:4px;">' +
-                  '<input id="regPayPass" class="form-field mono" style="font-weight:700;letter-spacing:2px;" value="' + d.paymentPassword + '" maxlength="6" />' +
-                  '<button type="button" class="btn btn-outline btn-sm" onclick="rerollRegField(\'paymentPassword\')">↻</button>' +
-                  '<button type="button" class="btn btn-outline btn-sm" onclick="copyTextSafe(document.getElementById(\'regPayPass\').value,\'Payment Password\')">Copy</button>' +
-                '</div>' +
-              '</div>' +
-
-              '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;">' +
-                '<div><label style="font-size:12.5px;color:#606266;">Pay-in Fee (%)</label><input id="regInFee" type="number" step="0.1" class="form-field tabular-nums" style="margin-top:4px;" value="' + d.payInFee + '" /></div>' +
-                '<div><label style="font-size:12.5px;color:#606266;">Payout Fee (%)</label><input id="regOutFee" type="number" step="0.1" class="form-field tabular-nums" style="margin-top:4px;" value="' + d.payoutFee + '" /></div>' +
-              '</div>' +
-            '</div>' +
-
-            '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:16px;text-align:center;">' +
-              '<div style="font-size:13px;font-weight:600;color:#0f172a;margin-bottom:8px;">Google Authenticator Setup Key</div>' +
-              '<div style="width:152px;height:152px;margin:0 auto;padding:8px;background:#ffffff;border:1px solid #cbd5e1;border-radius:8px;display:flex;align-items:center;justify-content:center;">' + qrSvg + '</div>' +
-              '<div style="margin-top:12px;">' +
-                '<label style="font-size:11.5px;color:#64748b;display:block;margin-bottom:4px;">16-Character Secret Setup Key</label>' +
-                '<div style="display:flex;gap:6px;">' +
-                  '<input id="regGoogleKey" class="form-field mono" style="text-align:center;font-weight:700;font-size:13px;letter-spacing:1px;" value="' + d.googleAuthKey + '" readonly />' +
-                  '<button type="button" class="btn btn-outline btn-sm" onclick="rerollRegField(\'googleAuthKey\')">↻</button>' +
-                  '<button type="button" class="btn btn-blue btn-sm" onclick="copyTextSafe(document.getElementById(\'regGoogleKey\').value,\'Google Auth Key\')">Copy</button>' +
-                '</div>' +
-              '</div>' +
-              '<div style="font-size:11px;color:#64748b;margin-top:8px;">Scan QR or enter Setup Key in Google Authenticator app</div>' +
-            '</div>' +
-          '</div>' +
-
-          '<div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap;">' +
-            '<button type="button" class="btn btn-green" onclick="registerNewMerchantAccount()">✓ Create & Register Merchant Account</button>' +
-            '<button type="button" class="btn btn-outline" onclick="copyAllNewMerchantKit()">📋 Copy Full Credential Kit</button>' +
-          '</div>' +
-        '</div>' +
-      '</div>' +
-
-      '<div class="card">' +
-        '<div class="card-header">Registered Merchant Credentials Directory</div>' +
-        '<div class="card-body" style="overflow-x:auto;">' +
-          '<table>' +
-            '<thead><tr><th>Merchant ID</th><th>Name</th><th>Login Password</th><th>Payment Password</th><th>Google Auth Setup Key</th><th>Status</th><th>Action</th></tr></thead>' +
-            '<tbody>' + recentRows + '</tbody>' +
-          '</table>' +
-        '</div>' +
-      '</div>';
-    }
-
-    function confirmDeleteMerchant(merchantId) {
-      if (merchantId === '100777143') {
-        showToast('Protected account ID 100777143 cannot be deleted.', true);
-        return;
-      }
-      document.getElementById('modalContent').innerHTML =
-        '<div class="card-header"><span>Confirm Delete Merchant</span><span style="cursor:pointer;font-size:18px;" onclick="closeModal()">×</span></div>' +
-        '<div class="card-body">' +
-          '<p style="margin:0 0 16px;font-size:13.5px;color:#606266;line-height:1.5;">Are you sure you want to permanently delete Merchant ID <strong class="tabular-nums" style="color:#dc2626;">' + escapeHtml(merchantId) + '</strong>?</p>' +
-          '<div style="display:flex;justify-content:flex-end;gap:10px;">' +
-            '<button type="button" class="btn btn-outline" onclick="closeModal()">Cancel</button>' +
-            '<button type="button" class="btn btn-red" onclick="closeModal();deleteMerchantAccount(\'' + escapeHtml(merchantId) + '\');">Yes, Delete</button>' +
-          '</div>' +
-        '</div>';
-      document.getElementById('modalBackdrop').classList.remove('hidden');
-    }
-
-    function deleteMerchantAccount(merchantId) {
-      if (merchantId === '100777143') {
-        showToast('Protected account ID 100777143 cannot be deleted.', true);
-        return;
-      }
-      var prevLen = APP_STATE.merchants.length;
-      APP_STATE.merchants = APP_STATE.merchants.filter(function (m) {
-        return m.id === '100777143' || m.id !== merchantId;
-      });
-      if (APP_STATE.merchants.length < prevLen) {
-        savePersistedState();
-        showToast('Merchant ID ' + merchantId + ' deleted successfully');
-        renderViewportContent();
-      }
-    }
-
-    function rerollRegField(field) {
-      var d = ensureRegDraft(false);
-      var nameInput = document.getElementById('regMerchantName');
-      if (nameInput) d.name = nameInput.value;
-      if (field === 'id') d.id = generateRandomMerchantId();
-      if (field === 'password') d.password = generateRandomAlpha6();
-      if (field === 'paymentPassword') d.paymentPassword = generateRandomAlpha6();
-      if (field === 'googleAuthKey') d.googleAuthKey = generateRandomGoogleAuthKey();
-      renderViewportContent();
-    }
-
-    function regenerateAllUserRegFields() {
-      var prevName = document.getElementById('regMerchantName') ? document.getElementById('regMerchantName').value : '';
-      ensureRegDraft(true);
-      REG_DRAFT.name = prevName;
-      showToast('Generated new ID, A–Z Passwords & Google Auth Key');
-      renderViewportContent();
-    }
-
-    function copyAllNewMerchantKit() {
-      var id = document.getElementById('regMerchantId').value;
-      var pass = document.getElementById('regLoginPass').value;
-      var payPass = document.getElementById('regPayPass').value;
-      var key = document.getElementById('regGoogleKey').value;
-      var kit = 'TB PAY Merchant Credentials\nMerchant ID: ' + id + '\nLogin Password: ' + pass + '\nPayment Password: ' + payPass + '\nGoogle Auth Setup Key: ' + key;
-      copyTextSafe(kit, 'Merchant Credential Kit');
-    }
-
-    function registerNewMerchantAccount() {
-      var name = (document.getElementById('regMerchantName').value || '').trim() || ('MERCHANT ' + document.getElementById('regMerchantId').value);
-      var id = (document.getElementById('regMerchantId').value || '').trim();
-      var pass = (document.getElementById('regLoginPass').value || '').trim().toUpperCase();
-      var payPass = (document.getElementById('regPayPass').value || '').trim().toUpperCase();
-      var gKey = (document.getElementById('regGoogleKey').value || '').trim().toUpperCase();
-      var inFee = parseFloat(document.getElementById('regInFee').value);
-      if (isNaN(inFee)) inFee = 10.00;
-      var outFee = parseFloat(document.getElementById('regOutFee').value);
-      if (isNaN(outFee)) outFee = 1.00;
-
-      if (!/^[A-Z]{6}$/.test(pass) || !/^[A-Z]{6}$/.test(payPass)) {
-        showToast('Login Password & Payment Password must be 6 letters (A–Z)', true);
-        return;
-      }
-
-      APP_STATE.merchants.unshift({
-        id: id,
-        name: name,
-        phone: id,
-        password: pass,
-        paymentPassword: payPass,
-        googleAuthKey: gKey,
-        twoFactorEnabled: true,
-        twoFactorSetupDone: false,
-        balance: 0.00,
-        status: 'Active',
-        payInApiKey: generateRandomHex32(),
-        payoutApiKey: generateRandomHex32(),
-        payInFee: inFee,
-        payoutFee: outFee,
-        extraPayoutFee: 10.00
-      });
-
-      savePersistedState();
-      showToast('Merchant ' + id + ' registered! Ready for public login.');
-      ensureRegDraft(true);
-      renderViewportContent();
     }
 
     // =========================================================================
@@ -5630,14 +4611,14 @@
 
       // Persistent 10-minute timer driven by order.expiresAt (keeps running even off-screen)
       function syncCountdownDisplay() {
-        // Reload latest order status from storage in case approved in another tab
-        var latestState = loadPersistedState();
-        var latestOrder = null;
-        for (var idx = 0; idx < latestState.payInOrders.length; idx++) {
-          if (latestState.payInOrders[idx].orderNo === order.orderNo) {
-            latestOrder = latestState.payInOrders[idx];
-            break;
-          }
+        var latestOrder = APP_STATE.payInOrders.find(function (item) {
+          return item.orderNo === order.orderNo;
+        });
+        if (!latestOrder && !cloudSyncReady) {
+          var latestState = loadPersistedState();
+          latestOrder = latestState.payInOrders.find(function (item) {
+            return item.orderNo === order.orderNo;
+          });
         }
         if (latestOrder) {
           order.status = latestOrder.status;
@@ -5725,14 +4706,15 @@
       if (timerPill) timerPill.style.background = '#ef4444';
       document.getElementById('cashierPage').classList.add('hidden');
       document.getElementById('appShell').classList.remove('hidden');
-      // Refresh in-memory state from storage in case updated while on checkout
-      var fresh = loadPersistedState();
-      APP_STATE.merchants = fresh.merchants;
-      APP_STATE.payInOrders = fresh.payInOrders;
-      APP_STATE.payoutOrders = fresh.payoutOrders;
-      APP_STATE.cashFlow = fresh.cashFlow;
-      APP_STATE.ledgerEntries = fresh.ledgerEntries;
-      APP_STATE.activityLog = fresh.activityLog;
+      if (!cloudSyncReady) {
+        var fresh = loadPersistedState();
+        APP_STATE.merchants = fresh.merchants;
+        APP_STATE.payInOrders = fresh.payInOrders;
+        APP_STATE.payoutOrders = fresh.payoutOrders;
+        APP_STATE.cashFlow = fresh.cashFlow;
+        APP_STATE.ledgerEntries = fresh.ledgerEntries;
+        APP_STATE.activityLog = fresh.activityLog;
+      }
       renderShell();
       renderAllBackgrounds();
     }
@@ -5775,6 +4757,454 @@
         };
         img.src = url;
       }
+    }
+
+    function isFirebaseConfigured() {
+      return ['apiKey', 'authDomain', 'projectId', 'appId'].every(function (key) {
+        return typeof firebaseConfig[key] === 'string' &&
+          firebaseConfig[key].length > 0 &&
+          firebaseConfig[key].indexOf('YOUR_') !== 0;
+      });
+    }
+
+    function sanitizeMerchantRecord(merchant) {
+      var safe = {};
+      Object.keys(merchant || {}).forEach(function (key) {
+        if ([
+          'password', 'paymentPassword', 'googleAuthKey',
+          'payInApiKey', 'payoutApiKey', 'apiKey', 'secretKey', 'accessToken'
+        ].indexOf(key) === -1) {
+          safe[key] = merchant[key];
+        }
+      });
+      safe.availableBalance = Number(merchant && (merchant.availableBalance != null ? merchant.availableBalance : merchant.balance) || 0);
+      safe.inProcessBalance = Number(merchant && merchant.inProcessBalance || 0);
+      return safe;
+    }
+
+    function stopFirestoreListeners() {
+      firestoreListeners.forEach(function (unsubscribe) {
+        if (typeof unsubscribe === 'function') unsubscribe();
+      });
+      firestoreListeners = [];
+    }
+
+    function firestoreProfileIsAdmin() {
+      return !!firebaseProfile && firebaseProfile.role === 'admin';
+    }
+
+    function firestoreQuery(collectionName) {
+      var collection = firestoreDb.collection(collectionName);
+      return firestoreProfileIsAdmin()
+        ? collection
+        : collection.where('merchantId', '==', firebaseProfile.merchantId);
+    }
+
+    function cacheFirestoreDocument(collectionName, id, data) {
+      firestoreWriteCache[collectionName + '/' + id] = JSON.stringify(data);
+    }
+
+    function applyFirestoreCollection(collectionName, snapshot) {
+      var records = snapshot.docs.map(function (doc) {
+        var data = doc.data() || {};
+        data.id = doc.id;
+        cacheFirestoreDocument(collectionName, doc.id, doc.data() || {});
+        return data;
+      });
+
+      if (collectionName === 'merchants') {
+        APP_STATE.merchants = records.map(sanitizeMerchantRecord);
+        APP_STATE.savedAccounts = [];
+        APP_STATE.merchants.forEach(function (merchant) {
+          (merchant.savedBankAccounts || []).forEach(function (account) {
+            APP_STATE.savedAccounts.push(Object.assign({ merchantId: merchant.id }, account));
+          });
+        });
+      } else if (collectionName === 'deposits') {
+        APP_STATE.payInOrders = records;
+      } else if (collectionName === 'payouts') {
+        APP_STATE.payoutOrders = records;
+      } else if (collectionName === 'activity_logs') {
+        APP_STATE.activityLog = records;
+      } else if (collectionName === 'cash_flow') {
+        APP_STATE.cashFlow = records;
+      } else if (collectionName === 'ledger_entries') {
+        APP_STATE.ledgerEntries = records;
+      }
+
+      refreshWalletMetrics();
+      if (!document.getElementById('appShell').classList.contains('hidden')) {
+        renderShell();
+      }
+    }
+
+    async function loadFirestoreState(profile) {
+      stopFirestoreListeners();
+      firestoreWriteCache = {};
+      var isAdmin = profile.role === 'admin';
+      var legacyState = {
+        merchants: APP_STATE.merchants.map(sanitizeMerchantRecord),
+        payInOrders: APP_STATE.payInOrders.slice(),
+        payoutOrders: APP_STATE.payoutOrders.slice(),
+        cashFlow: APP_STATE.cashFlow.slice(),
+        ledgerEntries: APP_STATE.ledgerEntries.slice(),
+        activityLog: APP_STATE.activityLog.slice(),
+        savedAccounts: APP_STATE.savedAccounts.slice()
+      };
+      var merchantRef = isAdmin ? null : firestoreDb.collection('merchants').doc(profile.merchantId);
+      var merchantQuery = isAdmin
+        ? firestoreDb.collection('merchants').get()
+        : merchantRef.get();
+      var dataQueries = [
+        merchantQuery,
+        firestoreQuery('deposits').get(),
+        firestoreQuery('payouts').get(),
+        firestoreQuery('activity_logs').get(),
+        firestoreQuery('cash_flow').get(),
+        firestoreQuery('ledger_entries').get()
+      ];
+      var results = await Promise.all(dataQueries);
+      var remoteRecordCount = results.reduce(function (count, result) {
+        return count + (result.docs ? result.docs.length : (result.exists ? 1 : 0));
+      }, 0);
+      if (isAdmin) {
+        var sensitiveMerchantFields = [
+          'password', 'paymentPassword', 'googleAuthKey',
+          'payInApiKey', 'payoutApiKey', 'apiKey', 'secretKey', 'accessToken'
+        ];
+        var cleanupBatch = firestoreDb.batch();
+        var cleanupCount = 0;
+        results[0].docs.forEach(function (doc) {
+          var data = doc.data() || {};
+          var removals = {};
+          sensitiveMerchantFields.forEach(function (field) {
+            if (Object.prototype.hasOwnProperty.call(data, field)) {
+              removals[field] = window.firebase.firestore.FieldValue.delete();
+            }
+          });
+          if (Object.keys(removals).length) {
+            cleanupBatch.update(doc.ref, removals);
+            cleanupCount += 1;
+          }
+        });
+        if (cleanupCount) await cleanupBatch.commit();
+      }
+      var hasLegacyData = legacyState.merchants.length || legacyState.payInOrders.length ||
+        legacyState.payoutOrders.length || legacyState.activityLog.length;
+      var importLegacyData = isAdmin && remoteRecordCount === 0 && hasLegacyData &&
+        window.confirm('Firestore is empty. Import this browser’s existing data? Passwords and API keys will be excluded.');
+
+      if (isAdmin) {
+        APP_STATE.merchants = results[0].docs.map(function (doc) {
+          var data = doc.data() || {};
+          data.id = doc.id;
+          cacheFirestoreDocument('merchants', doc.id, doc.data() || {});
+          return sanitizeMerchantRecord(data);
+        });
+      } else {
+        if (!results[0].exists) {
+          throw new Error('Your merchant record has not been provisioned.');
+        }
+        var merchantData = results[0].data() || {};
+        merchantData.id = results[0].id;
+        cacheFirestoreDocument('merchants', results[0].id, results[0].data() || {});
+        APP_STATE.merchants = [sanitizeMerchantRecord(merchantData)];
+      }
+      APP_STATE.savedAccounts = [];
+      APP_STATE.merchants.forEach(function (merchant) {
+        (merchant.savedBankAccounts || []).forEach(function (account) {
+          APP_STATE.savedAccounts.push(Object.assign({ merchantId: merchant.id }, account));
+        });
+      });
+      ['deposits', 'payouts', 'activity_logs', 'cash_flow', 'ledger_entries'].forEach(function (name, index) {
+        var collectionSnapshot = results[index + 1];
+        collectionSnapshot.docs.forEach(function (doc) {
+          cacheFirestoreDocument(name, doc.id, doc.data() || {});
+        });
+        var records = collectionSnapshot.docs.map(function (doc) {
+          var data = doc.data() || {};
+          data.id = doc.id;
+          return data;
+        });
+        if (name === 'deposits') APP_STATE.payInOrders = records;
+        if (name === 'payouts') APP_STATE.payoutOrders = records;
+        if (name === 'activity_logs') APP_STATE.activityLog = records;
+        if (name === 'cash_flow') APP_STATE.cashFlow = records;
+        if (name === 'ledger_entries') APP_STATE.ledgerEntries = records;
+      });
+      if (importLegacyData) {
+        APP_STATE.merchants = legacyState.merchants;
+        APP_STATE.payInOrders = legacyState.payInOrders;
+        APP_STATE.payoutOrders = legacyState.payoutOrders;
+        APP_STATE.cashFlow = legacyState.cashFlow;
+        APP_STATE.ledgerEntries = legacyState.ledgerEntries;
+        APP_STATE.activityLog = legacyState.activityLog;
+        APP_STATE.savedAccounts = legacyState.savedAccounts;
+      }
+
+      if (isAdmin) {
+        var gatewaySnapshot = await firestoreDb.collection('admin_config').doc('gateway').get();
+        var gatewayData = gatewaySnapshot.exists ? gatewaySnapshot.data() : {};
+        APP_STATE.gatewayConfig = {
+          merchantId: gatewayData.merchantId || '',
+          displayName: gatewayData.displayName || '',
+          endpoint: gatewayData.endpoint || ''
+        };
+        if (gatewaySnapshot.exists) cacheFirestoreDocument('admin_config', 'gateway', APP_STATE.gatewayConfig);
+      }
+      refreshWalletMetrics();
+      cloudSyncReady = true;
+      firestoreReady = true;
+
+      if (isAdmin) {
+        firestoreListeners.push(firestoreDb.collection('merchants').onSnapshot(
+          function (snapshot) { applyFirestoreCollection('merchants', snapshot); },
+          onFirestoreListenerError
+        ));
+      } else {
+        firestoreListeners.push(merchantRef.onSnapshot(function (snapshot) {
+          if (!snapshot.exists) {
+            showToast('Your merchant record was removed. Contact the administrator.', true);
+            return;
+          }
+          var data = snapshot.data() || {};
+          data.id = snapshot.id;
+          cacheFirestoreDocument('merchants', snapshot.id, snapshot.data() || {});
+          APP_STATE.merchants = [sanitizeMerchantRecord(data)];
+          APP_STATE.savedAccounts = (data.savedBankAccounts || []).map(function (account) {
+            return Object.assign({ merchantId: data.id }, account);
+          });
+          refreshWalletMetrics();
+          if (!document.getElementById('appShell').classList.contains('hidden')) renderShell();
+        }, onFirestoreListenerError));
+      }
+      ['deposits', 'payouts', 'activity_logs', 'cash_flow', 'ledger_entries'].forEach(function (name) {
+        firestoreListeners.push(firestoreQuery(name).onSnapshot(
+          function (snapshot) { applyFirestoreCollection(name, snapshot); },
+          onFirestoreListenerError
+        ));
+      });
+      if (isAdmin) {
+        firestoreListeners.push(firestoreDb.collection('admin_config').doc('gateway').onSnapshot(
+          function (snapshot) {
+            var gatewayData = snapshot.exists ? snapshot.data() : {};
+            APP_STATE.gatewayConfig = {
+              merchantId: gatewayData.merchantId || '',
+              displayName: gatewayData.displayName || '',
+              endpoint: gatewayData.endpoint || ''
+            };
+            if (snapshot.exists) cacheFirestoreDocument('admin_config', 'gateway', APP_STATE.gatewayConfig);
+            if (!document.getElementById('appShell').classList.contains('hidden')) renderShell();
+          },
+          onFirestoreListenerError
+        ));
+      }
+      savePersistedState();
+    }
+
+    function onFirestoreListenerError(error) {
+      console.error('Firestore realtime listener failed.', error);
+      showToast('Realtime sync stopped. Check Firestore Rules and your network.', true);
+    }
+
+    function cloudDocumentsForState(snapshot) {
+      var documents = [];
+      var isAdmin = firestoreProfileIsAdmin();
+      var merchantId = firebaseProfile && firebaseProfile.merchantId;
+      var add = function (collection, id, data) {
+        if (!id || !data) return;
+        documents.push({ collection: collection, id: String(id), data: data });
+      };
+
+      (snapshot.merchants || []).forEach(function (merchant) {
+        if (isAdmin) {
+          var safeMerchant = sanitizeMerchantRecord(merchant);
+          safeMerchant.savedBankAccounts = (snapshot.savedAccounts || []).filter(function (account) {
+            return account.merchantId === merchant.id;
+          }).map(function (account) {
+            var saved = Object.assign({}, account);
+            delete saved.merchantId;
+            return saved;
+          });
+          add('merchants', merchant.id, safeMerchant);
+        } else if (merchant.id === merchantId) {
+          add('merchants', merchant.id, {
+            savedBankAccounts: (snapshot.savedAccounts || []).filter(function (account) {
+              return account.merchantId === merchantId;
+            }).map(function (account) {
+              var saved = Object.assign({}, account);
+              delete saved.merchantId;
+              return saved;
+            })
+          });
+        }
+      });
+
+      (snapshot.payInOrders || []).forEach(function (order) {
+        if (isAdmin || order.merchantId === merchantId) {
+          var deposit = Object.assign({}, order);
+          deposit.channel = order.channel || order.source || 'Recharge portal';
+          delete deposit.id;
+          add('deposits', order.orderNo, deposit);
+        }
+      });
+      (snapshot.payoutOrders || []).forEach(function (order) {
+        if (isAdmin || order.merchantId === merchantId) {
+          var payout = Object.assign({}, order);
+          delete payout.id;
+          add('payouts', order.orderNo, payout);
+        }
+      });
+      (snapshot.activityLog || []).forEach(function (entry) {
+        if (isAdmin || entry.merchantId === merchantId) {
+          var log = Object.assign({}, entry, { actorUid: firebaseAuth.currentUser.uid });
+          delete log.id;
+          add('activity_logs', entry.id, log);
+        }
+      });
+      (snapshot.cashFlow || []).forEach(function (entry) {
+        if (isAdmin || entry.merchantId === merchantId) {
+          var cashFlow = Object.assign({}, entry, { actorUid: firebaseAuth.currentUser.uid });
+          var id = 'cf_' + encodeURIComponent([entry.txId, entry.type, entry.time].join('_')).replace(/%/g, '_');
+          add('cash_flow', id, cashFlow);
+        }
+      });
+      (snapshot.ledgerEntries || []).forEach(function (entry) {
+        if (isAdmin || entry.merchantId === merchantId) {
+          var ledger = Object.assign({}, entry, { actorUid: firebaseAuth.currentUser.uid });
+          delete ledger.id;
+          add('ledger_entries', entry.id, ledger);
+        }
+      });
+      if (isAdmin && snapshot.gatewayConfig) {
+        add('admin_config', 'gateway', {
+          merchantId: String(snapshot.gatewayConfig.merchantId || ''),
+          displayName: String(snapshot.gatewayConfig.displayName || ''),
+          endpoint: String(snapshot.gatewayConfig.endpoint || '')
+        });
+      }
+      return documents;
+    }
+
+    function queueCloudSave(snapshot) {
+      if (!cloudSyncReady || !firestoreDb || !firebaseProfile || !firebaseAuth.currentUser) return;
+      cloudSaveQueue = cloudSaveQueue.then(async function () {
+        var documents = cloudDocumentsForState(snapshot);
+        for (var start = 0; start < documents.length; start += 400) {
+          var batch = firestoreDb.batch();
+          var changed = [];
+          documents.slice(start, start + 400).forEach(function (documentData) {
+            var key = documentData.collection + '/' + documentData.id;
+            var serialized = JSON.stringify(documentData.data);
+            var cached = firestoreWriteCache[key];
+            if (cached === serialized) return;
+            if (cached && documentData.collection === 'activity_logs') return;
+            if (cached && !firestoreProfileIsAdmin() &&
+                ['payouts', 'cash_flow', 'ledger_entries'].indexOf(documentData.collection) !== -1) return;
+            if (cached && !firestoreProfileIsAdmin() && documentData.collection === 'deposits') {
+              var previous = JSON.parse(cached);
+              var changedKeys = Object.keys(documentData.data).filter(function (field) {
+                return JSON.stringify(previous[field]) !== JSON.stringify(documentData.data[field]);
+              });
+              if (changedKeys.some(function (field) {
+                return ['utr', 'utrSubmitted'].indexOf(field) === -1;
+              }) || documentData.data.status !== 'Pending') return;
+            }
+            batch.set(
+              firestoreDb.collection(documentData.collection).doc(documentData.id),
+              documentData.data,
+              { merge: true }
+            );
+            changed.push({ key: key, serialized: serialized });
+          });
+          if (!changed.length) continue;
+          await batch.commit();
+          changed.forEach(function (documentData) {
+            firestoreWriteCache[documentData.key] = documentData.serialized;
+          });
+        }
+      }).catch(function (error) {
+        console.error('Unable to sync TB PAY data to Firestore.', error);
+        showToast('Firestore sync failed. Check your Firebase setup and Firestore Rules.', true);
+      });
+    }
+
+    async function restoreFirebaseSession(currentUser) {
+      if (!currentUser || firebaseProfile || firebaseLoginInProgress || firebaseSessionRestoreInProgress) return;
+      firebaseSessionRestoreInProgress = true;
+      try {
+        var profileSnapshot = await firestoreDb.collection('users').doc(currentUser.uid).get();
+        if (!profileSnapshot.exists) throw new Error('Your Firebase user profile has not been provisioned.');
+        var profile = profileSnapshot.data() || {};
+        if (profile.role !== 'admin' && profile.role !== 'merchant') throw new Error('Invalid Firebase user role.');
+        if (profile.role === 'merchant' && !profile.merchantId) throw new Error('Merchant profile is missing merchantId.');
+        firebaseProfile = {
+          uid: currentUser.uid,
+          email: currentUser.email || '',
+          role: profile.role,
+          merchantId: profile.merchantId || ''
+        };
+        await loadFirestoreState(firebaseProfile);
+        APP_STATE.adminCreds.id = firebaseProfile.email;
+        completeAuthenticatedLogin(
+          profile.role,
+          profile.role === 'admin' ? currentUser.email : profile.merchantId
+        );
+      } catch (error) {
+        console.error('Unable to restore the Firebase session.', error);
+        showToast('Could not restore your Firebase session. Sign in again.', true);
+        firebaseProfile = null;
+        stopFirestoreListeners();
+        cloudSyncReady = false;
+        firestoreReady = false;
+        await firebaseAuth.signOut();
+      } finally {
+        firebaseSessionRestoreInProgress = false;
+      }
+    }
+
+    async function initializeCloudSync() {
+      if (!isFirebaseConfigured()) {
+        showAppLogin();
+        return;
+      }
+      if (!window.firebase || !window.firebase.auth || !window.firebase.firestore) {
+        firebaseInitAttempts += 1;
+        if (firebaseInitAttempts <= 20) {
+          setTimeout(initializeCloudSync, 300);
+        } else {
+          console.error('Firebase Web SDK failed to load.');
+          showToast('Firebase could not load. Check the network and reload.', true);
+        }
+        return;
+      }
+      if (!firebaseAuth) {
+        var app = window.firebase.apps.length
+          ? window.firebase.app()
+          : window.firebase.initializeApp(firebaseConfig);
+        firebaseAuth = app.auth();
+        firestoreDb = app.firestore();
+        firebasePersistenceReady = firebaseAuth.setPersistence(window.firebase.auth.Auth.Persistence.LOCAL).catch(function (error) {
+          console.error('Unable to enable Firebase Auth persistence.', error);
+          throw error;
+        });
+      }
+      if (!firebaseAuthObserverRegistered) {
+        firebaseAuthObserverRegistered = true;
+        firebaseAuth.onAuthStateChanged(function (user) {
+          if (user) restoreFirebaseSession(user);
+        });
+      }
+      if (firebaseAuth.currentUser) await restoreFirebaseSession(firebaseAuth.currentUser);
+    }
+
+    async function signOutCloudAccount() {
+      stopFirestoreListeners();
+      await cloudSaveQueue;
+      cloudSyncReady = false;
+      firestoreReady = false;
+      firebaseProfile = null;
+      if (firebaseAuth) await firebaseAuth.signOut();
     }
 
     function launchUpiIntent(appKey) {
@@ -5831,7 +5261,7 @@
         APP_STATE.payInOrders.unshift(order);
       }
 
-      recordActivity('12-Digit UTR Submitted', order.merchantId, utrMerchant ? utrMerchant.balance : 0, utrMerchant ? utrMerchant.balance : 0, { orderNo: order.orderNo, utr: utr });
+      recordActivity('UTR Submitted', order.merchantId, utrMerchant ? utrMerchant.balance : 0, utrMerchant ? utrMerchant.balance : 0, { orderNo: order.orderNo, utr: utr });
       savePersistedState();
 
       var utrEventPayload = {
@@ -5856,9 +5286,240 @@
       showCashierProcessingState(order);
     }
 
+    var REG_DRAFT = null;
+
+    function ensureRegDraft(forceNew) {
+      if (!REG_DRAFT || forceNew) {
+        REG_DRAFT = {
+          id: generateRandomMerchantId(),
+          name: '',
+          payInFee: 10,
+          payoutFee: 1
+        };
+      }
+      return REG_DRAFT;
+    }
+
+    function renderAdminUserRegistration() {
+      var draft = ensureRegDraft(false);
+      var rows = APP_STATE.merchants.map(function (merchant) {
+        return '<tr><td class="tabular-nums">' + escapeHtml(merchant.id) + '</td>' +
+          '<td>' + escapeHtml(merchant.name || '') + '</td>' +
+          '<td class="tabular-nums">' + formatINR(merchant.balance || 0) + '</td>' +
+          '<td><span class="badge ' + (merchant.status === 'Active' ? 'badge-success' : 'badge-failed') + '">' + escapeHtml(merchant.status || 'Active') + '</span></td></tr>';
+      }).join('');
+      return '<div class="card"><div class="card-header">7. Merchant Profile Registration</div><div class="card-body">' +
+        '<p style="font-size:13px;color:#92400e;line-height:1.55;">Create the merchant profile here, then provision the user in Firebase Authentication and add <code>users/{uid}</code> with <code>role: \"merchant\"</code> and this <code>merchantId</code>. Passwords and payment passwords are never generated or stored by this app.</p>' +
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;">' +
+          '<label>Merchant name<input id="regMerchantName" class="form-field" value="' + escapeHtml(draft.name) + '" /></label>' +
+          '<label>Merchant ID<input id="regMerchantId" class="form-field tabular-nums" value="' + escapeHtml(draft.id) + '" readonly /></label>' +
+          '<label>Pay-in fee (%)<input id="regInFee" class="form-field" type="number" step="0.1" value="' + draft.payInFee + '" /></label>' +
+          '<label>Payout fee (%)<input id="regOutFee" class="form-field" type="number" step="0.1" value="' + draft.payoutFee + '" /></label>' +
+        '</div><div style="display:flex;gap:8px;margin-top:12px;">' +
+          '<button class="btn btn-green" onclick="registerNewMerchantAccount()">Create merchant profile</button>' +
+          '<button class="btn btn-outline" onclick="ensureRegDraft(true);renderViewportContent()">Generate another ID</button>' +
+        '</div></div></div>' +
+        '<div class="card"><div class="card-header">Merchant Profiles</div><div class="card-body" style="overflow-x:auto;"><table>' +
+          '<thead><tr><th>Merchant ID</th><th>Name</th><th>Balance</th><th>Status</th></tr></thead>' +
+          '<tbody>' + (rows || '<tr><td colspan="4" style="text-align:center;color:#909399;">No merchants</td></tr>') + '</tbody>' +
+        '</table></div></div>';
+    }
+
+    function registerNewMerchantAccount() {
+      var nameInput = document.getElementById('regMerchantName');
+      var idInput = document.getElementById('regMerchantId');
+      var merchantId = idInput ? idInput.value.trim() : '';
+      var name = nameInput ? nameInput.value.trim() : '';
+      var payInFee = Number(document.getElementById('regInFee').value);
+      var payoutFee = Number(document.getElementById('regOutFee').value);
+      if (!merchantId || APP_STATE.merchants.some(function (merchant) { return merchant.id === merchantId; })) {
+        showToast('Merchant ID is missing or already registered.', true);
+        return;
+      }
+      if (!Number.isFinite(payInFee) || !Number.isFinite(payoutFee) || payInFee < 0 || payoutFee < 0) {
+        showToast('Enter valid non-negative fee percentages.', true);
+        return;
+      }
+      APP_STATE.merchants.unshift({
+        id: merchantId,
+        name: name || ('MERCHANT ' + merchantId),
+        phone: '',
+        balance: 0,
+        availableBalance: 0,
+        inProcessBalance: 0,
+        savedBankAccounts: [],
+        status: 'Active',
+        payInFee: payInFee,
+        payoutFee: payoutFee,
+        extraPayoutFee: 10
+      });
+      recordActivity('Merchant Profile Created', merchantId, 0, 0);
+      savePersistedState();
+      ensureRegDraft(true);
+      renderViewportContent();
+      showToast('Profile created. Provision the Firebase Auth user and users/{uid} role document before sign-in.');
+    }
+
+    function createFirestoreActivity(action, merchantId, beforeBalance, afterBalance, details) {
+      return {
+        id: 'ACT-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10),
+        action: action,
+        actor: firestoreProfileIsAdmin() ? 'Admin' : 'Merchant',
+        actorId: firebaseAuth.currentUser.uid,
+        actorUid: firebaseAuth.currentUser.uid,
+        merchantId: merchantId || '',
+        beforeBalance: Number(beforeBalance || 0),
+        afterBalance: Number(afterBalance || 0),
+        timestamp: new Date().toISOString(),
+        details: details || {}
+      };
+    }
+
+    async function adminHandlePayin(orderNo, isApprove) {
+      if (!firestoreReady || !firestoreProfileIsAdmin()) {
+        showToast('Only an authenticated administrator can process deposits.', true);
+        return;
+      }
+      var orderRef = firestoreDb.collection('deposits').doc(orderNo);
+      try {
+        await cloudSaveQueue;
+        await firestoreDb.runTransaction(async function (transaction) {
+          var orderSnapshot = await transaction.get(orderRef);
+          if (!orderSnapshot.exists || orderSnapshot.data().status !== 'Pending') {
+            throw new Error('This deposit is no longer pending.');
+          }
+          var order = orderSnapshot.data();
+          var merchantRef = firestoreDb.collection('merchants').doc(order.merchantId);
+          var merchantSnapshot = await transaction.get(merchantRef);
+          if (!merchantSnapshot.exists) throw new Error('The merchant record no longer exists.');
+          var merchant = merchantSnapshot.data();
+          var beforeBalance = Number(merchant.balance || 0);
+          var orderUpdate = isApprove
+            ? {
+                status: 'Success',
+                approvedAt: new Date().toISOString(),
+                utr: order.utr || String(Math.floor(600000000000 + Math.random() * 399999999999))
+              }
+            : { status: 'Rejected', rejectedAt: new Date().toISOString() };
+          var afterBalance = beforeBalance;
+          if (isApprove) {
+            afterBalance = +(beforeBalance + Number(order.amount - order.fee)).toFixed(2);
+            transaction.update(merchantRef, { balance: afterBalance });
+          }
+          transaction.update(orderRef, orderUpdate);
+          var activity = createFirestoreActivity(
+            isApprove ? 'Admin Approved' : 'Admin Rejected',
+            order.merchantId,
+            beforeBalance,
+            afterBalance,
+            { orderNo: orderNo, amount: order.amount, utr: orderUpdate.utr || order.utr || '' }
+          );
+          transaction.set(firestoreDb.collection('activity_logs').doc(activity.id), activity);
+          if (isApprove) {
+            var cashFlow = {
+              merchantId: order.merchantId,
+              type: 'Pay-in Credit',
+              dir: 'Credit',
+              txId: orderNo,
+              amount: order.amount,
+              fee: order.fee,
+              net: +(Number(order.amount - order.fee)).toFixed(2),
+              before: beforeBalance,
+              after: afterBalance,
+              note: 'Approved by Admin',
+              time: nowFormatted(),
+              actorUid: firebaseAuth.currentUser.uid
+            };
+            transaction.set(firestoreDb.collection('cash_flow').doc('cf_' + orderNo), cashFlow);
+            var ledger = createLedgerMovement(order.merchantId, orderNo, 'Pay-in Credit', beforeBalance, afterBalance, 'payin_clearing');
+            if (ledger) {
+              ledger.actorUid = firebaseAuth.currentUser.uid;
+              var ledgerId = ledger.id;
+              delete ledger.id;
+              transaction.set(firestoreDb.collection('ledger_entries').doc(ledgerId), ledger);
+            }
+          }
+        });
+        showToast(isApprove ? 'Deposit approved and credited.' : 'Deposit rejected.', !isApprove);
+      } catch (error) {
+        console.error('Unable to process deposit approval.', error);
+        showToast(error.message || 'Deposit approval failed. No balance was changed.', true);
+      }
+    }
+
+    async function adminHandleWithdrawal(orderNo, isApprove) {
+      if (!firestoreReady || !firestoreProfileIsAdmin()) {
+        showToast('Only an authenticated administrator can process withdrawals.', true);
+        return;
+      }
+      var orderRef = firestoreDb.collection('payouts').doc(orderNo);
+      try {
+        await cloudSaveQueue;
+        await firestoreDb.runTransaction(async function (transaction) {
+          var orderSnapshot = await transaction.get(orderRef);
+          if (!orderSnapshot.exists || orderSnapshot.data().status !== 'Pending') {
+            throw new Error('This withdrawal is no longer pending.');
+          }
+          var order = orderSnapshot.data();
+          var merchantRef = firestoreDb.collection('merchants').doc(order.merchantId);
+          var merchantSnapshot = await transaction.get(merchantRef);
+          if (!merchantSnapshot.exists) throw new Error('The merchant record no longer exists.');
+          var merchant = merchantSnapshot.data();
+          var beforeBalance = Number(merchant.balance || 0);
+          var totalDebit = +(Number(order.amount || 0) + Number(order.fee || 0)).toFixed(2);
+          if (isApprove && totalDebit > beforeBalance) {
+            throw new Error('Insufficient merchant balance. The withdrawal remains pending.');
+          }
+          var afterBalance = isApprove ? +(beforeBalance - totalDebit).toFixed(2) : beforeBalance;
+          var utr = order.utr || (order.payoutType === 'USDT'
+            ? ('0x' + generateRandomHex32().slice(0, 16))
+            : String(Math.floor(7000000000 + Math.random() * 2999999999)));
+          transaction.update(orderRef, isApprove
+            ? { status: 'Success', approvedAt: new Date().toISOString(), utr: utr }
+            : { status: 'Rejected', rejectedAt: new Date().toISOString() });
+          if (isApprove) transaction.update(merchantRef, { balance: afterBalance });
+          var activity = createFirestoreActivity(
+            isApprove ? 'Withdrawal Approved' : 'Withdrawal Rejected',
+            order.merchantId,
+            beforeBalance,
+            afterBalance,
+            { orderNo: orderNo, amount: order.amount, fee: order.fee, utr: isApprove ? utr : '' }
+          );
+          transaction.set(firestoreDb.collection('activity_logs').doc(activity.id), activity);
+          if (isApprove) {
+            transaction.set(firestoreDb.collection('cash_flow').doc('cf_' + orderNo), {
+              merchantId: order.merchantId,
+              type: order.payoutType === 'USDT' ? 'USDT Withdrawal' : 'Payment',
+              dir: 'Debit',
+              txId: orderNo,
+              amount: order.amount,
+              fee: order.fee,
+              net: -totalDebit,
+              before: beforeBalance,
+              after: afterBalance,
+              note: 'Approved by Admin (UTR: ' + utr + ')',
+              time: nowFormatted(),
+              actorUid: firebaseAuth.currentUser.uid
+            });
+            var ledger = createLedgerMovement(order.merchantId, orderNo, 'Withdrawal', beforeBalance, afterBalance, 'payout_clearing');
+            if (ledger) {
+              ledger.actorUid = firebaseAuth.currentUser.uid;
+              var ledgerId = ledger.id;
+              delete ledger.id;
+              transaction.set(firestoreDb.collection('ledger_entries').doc(ledgerId), ledger);
+            }
+          }
+        });
+        showToast(isApprove ? 'Withdrawal approved.' : 'Withdrawal rejected.', !isApprove);
+      } catch (error) {
+        console.error('Unable to process withdrawal approval.', error);
+        showToast(error.message || 'Withdrawal processing failed. No balance was changed.', true);
+      }
+    }
+
     // Real-time background sync + 10-min expiry watcher
     setInterval(function () {
-      syncLiveStateFromStorage(null);
+      if (!cloudSyncReady) syncLiveStateFromStorage(null);
 
       var changed = false;
       var now = Date.now();
