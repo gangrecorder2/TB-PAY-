@@ -5157,7 +5157,8 @@
         );
       } catch (error) {
         console.error('Unable to restore the Firebase session.', error);
-        showToast('Could not restore your Firebase session. Sign in again.', true);
+        var restoreErrorCode = error && error.code ? ' (' + error.code + ')' : '';
+        showToast('Could not restore your Firebase session. Sign in again.' + restoreErrorCode, true);
         firebaseProfile = null;
         stopFirestoreListeners();
         cloudSyncReady = false;
