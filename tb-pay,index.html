@@ -4868,7 +4868,19 @@
         firestoreQuery('cash_flow').get(),
         firestoreQuery('ledger_entries').get()
       ];
-      var results = await Promise.all(dataQueries);
+      var dataQueryNames = [
+        'merchants',
+        'deposits',
+        'payouts',
+        'activity_logs',
+        'cash_flow',
+        'ledger_entries'
+      ];
+      var results = await Promise.all(dataQueries.map(function (query, index) {
+        return query.catch(function (error) {
+          throw new Error('Firestore denied ' + dataQueryNames[index] + ': ' + (error.code || error.message || 'permission denied'));
+        });
+      }));
       var remoteRecordCount = results.reduce(function (count, result) {
         return count + (result.docs ? result.docs.length : (result.exists ? 1 : 0));
       }, 0);
@@ -5158,7 +5170,10 @@
       } catch (error) {
         console.error('Unable to restore the Firebase session.', error);
         var restoreErrorCode = error && error.code ? ' (' + error.code + ')' : '';
-        showToast('Could not restore your Firebase session. Sign in again.' + restoreErrorCode, true);
+        var restoreErrorDetail = error && error.message && error.message.indexOf('Firestore denied ') === 0
+          ? ' ' + error.message
+          : '';
+        showToast('Could not restore your Firebase session. Sign in again.' + restoreErrorCode + restoreErrorDetail, true);
         firebaseProfile = null;
         stopFirestoreListeners();
         cloudSyncReady = false;
