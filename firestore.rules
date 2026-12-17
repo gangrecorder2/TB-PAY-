@@ -28,7 +28,10 @@ service cloud.firestore {
     }
 
     match /users/{uid} {
-      allow get: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow get: if request.auth != null
+        && (request.auth.uid == uid
+          || (exists(/databases/$(database)/documents/users/$(request.auth.uid))
+            && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'));
       allow list: if isAdmin();
       allow create, update, delete: if false;
     }
