@@ -2100,9 +2100,10 @@
           stopFirestoreListeners();
           await firebaseAuth.signOut();
         }
-        showToast(error.message === 'Your Firebase user profile has not been provisioned.'
+        var signInErrorCode = error && error.code ? ' (' + error.code + ')' : '';
+        showToast((error.message === 'Your Firebase user profile has not been provisioned.'
           ? error.message
-          : 'Sign-in failed. Check your email, password, and Firebase user profile.', true);
+          : 'Sign-in failed. Check your email, password, and Firebase user profile.') + signInErrorCode, true);
         refreshCaptcha();
       }
     }
