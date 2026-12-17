@@ -6,9 +6,7 @@
   <title>TB PAY - Payment Gateway & Admin Portal</title>
   <!-- Non-blocking QR Decoder library -->
   <script defer src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
-  <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-  <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
-  <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     /* =========================================================================
        CORE RESET & SYSTEM FINTECH TYPOGRAPHY
@@ -1347,36 +1345,29 @@
        6. COMPLETE SELF-CONTAINED APPLICATION LOGIC
        ======================================================================= -->
   <script>
-    // Firebase web config is public. Paste the values from Firebase Console >
-    // Project settings > Your apps. Never put service-account keys or gateway
-    // API secrets here. Provision users in Firebase Authentication and create
-    // users/{uid} documents with role and merchantId in Firestore.
-    const firebaseConfig = {
-      apiKey: 'AIzaSyCt5ADdmOt2cYizxukPMZlWfZ9IcKeN1wo',
-      authDomain: 'tb-pay-2.firebaseapp.com',
-      projectId: 'tb-pay-2',
-      storageBucket: 'tb-pay-2.firebasestorage.app',
-      messagingSenderId: '1072799725792',
-      appId: '1:1072799725792:web:2c1b59a5450a5fc818f885',
-      measurementId: 'G-KX46WPGTKT'
+    // Supabase's publishable key is intended for browser use. Access is
+    // restricted by the row-level security policies in supabase-schema.sql.
+    const supabaseConfig = {
+      url: 'https://zmdpnsmolvsscwixnpkn.supabase.co',
+      publishableKey: 'sb_publishable_gRwgl4ZdlDSuatuBxBzyPg_ankkLfuJ'
     };
 
     // =========================================================================
-    // A. CENTRALIZED APPLICATION STATE + LOCAL CACHE / FIRESTORE SYNC
+    // A. CENTRALIZED APPLICATION STATE + LOCAL CACHE / CLOUD SYNC
     // =========================================================================
     var STORAGE_KEY = 'TBPAY_GATEWAY_STATE_V3';
     var UTR_ALERT_KEY = 'TBPAY_UTR_LIVE_EVENT';
-    var firebaseAuth = null;
-    var firestoreDb = null;
-    var firebaseProfile = null;
-    var firestoreListeners = [];
-    var firestoreReady = false;
-    var firestoreWriteCache = {};
-    var firebaseInitAttempts = 0;
-    var firebasePersistenceReady = Promise.resolve();
-    var firebaseAuthObserverRegistered = false;
-    var firebaseLoginInProgress = false;
-    var firebaseSessionRestoreInProgress = false;
+    var cloudAuth = null;
+    var cloudStore = null;
+    var cloudProfile = null;
+    var cloudListeners = [];
+    var cloudStoreReady = false;
+    var cloudWriteCache = {};
+    var cloudInitAttempts = 0;
+    var cloudPersistenceReady = Promise.resolve();
+    var cloudAuthObserverRegistered = false;
+    var cloudLoginInProgress = false;
+    var cloudSessionRestoreInProgress = false;
     var cloudSyncReady = false;
     var cloudSaveQueue = Promise.resolve();
     var lastHandledUtrEventId = '';
@@ -1657,10 +1648,10 @@
         id: 'ACT-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10),
         action: action,
         actor: isAdmin ? 'Admin' : 'Merchant',
-        actorId: firebaseAuth && firebaseAuth.currentUser
-          ? firebaseAuth.currentUser.uid
+        actorId: cloudAuth && cloudAuth.currentUser
+          ? cloudAuth.currentUser.uid
           : (APP_STATE.currentUserId || merchantId || ''),
-        actorUid: firebaseAuth && firebaseAuth.currentUser ? firebaseAuth.currentUser.uid : '',
+        actorUid: cloudAuth && cloudAuth.currentUser ? cloudAuth.currentUser.uid : '',
         merchantId: merchantId || (isAdmin ? '' : APP_STATE.currentUserId),
         beforeBalance: Number(beforeBalance || 0),
         afterBalance: Number(afterBalance || 0),
@@ -1992,7 +1983,7 @@
         if (APP_STATE.role === 'admin') {
           document.getElementById('roleModeBadge').textContent = 'Super Admin';
           document.getElementById('topbarAccountLabel').textContent =
-            (firebaseAuth.currentUser && firebaseAuth.currentUser.email) || 'Administrator';
+            (cloudAuth.currentUser && cloudAuth.currentUser.email) || 'Administrator';
           APP_STATE.openTabs = ['admin_dashboard'];
           APP_STATE.activeTab = 'admin_dashboard';
         } else {
@@ -2049,61 +2040,65 @@
         return;
       }
 
-      if (!firebaseAuth || !firestoreDb || !isFirebaseConfigured()) {
-        showToast('Firebase is not configured. Add your Firebase web config and try again.', true);
+      if (!cloudAuth || !cloudStore || !isCloudConfigured()) {
+        showToast('Supabase is not configured. Add your Supabase web config and try again.', true);
         refreshCaptcha();
         return;
       }
 
-      firebaseLoginInProgress = true;
+      cloudLoginInProgress = true;
       try {
-        await firebasePersistenceReady;
+        await cloudPersistenceReady;
         var authEmail = idVal.indexOf('@') === -1
           ? idVal.toLowerCase() + '@tbpay.local'
           : idVal.toLowerCase();
-        var credential = await firebaseAuth.signInWithEmailAndPassword(authEmail, passVal);
-        var profileSnapshot = await firestoreDb.collection('users').doc(credential.user.uid).get();
+        var credential = await cloudAuth.signInWithEmailAndPassword(authEmail, passVal);
+        var profileSnapshot = await cloudStore.collection('users').doc(credential.user.uid).get();
         if (!profileSnapshot.exists) {
-          await firebaseAuth.signOut();
-          throw new Error('Your Firebase user profile has not been provisioned. Login UID: ' + credential.user.uid);
+          await cloudAuth.signOut();
+          throw new Error('Your Supabase user profile has not been provisioned. Login UID: ' + credential.user.uid);
         }
 
         var profile = profileSnapshot.data() || {};
         if (profile.role !== 'admin' && profile.role !== 'merchant') {
-          await firebaseAuth.signOut();
-          throw new Error('Your Firebase user profile has an invalid role.');
+          await cloudAuth.signOut();
+          throw new Error('Your Supabase user profile has an invalid role.');
         }
         if (profile.role === 'merchant' && !profile.merchantId) {
-          await firebaseAuth.signOut();
+          await cloudAuth.signOut();
           throw new Error('Your merchant profile is missing its merchantId.');
         }
 
-        firebaseProfile = {
+        cloudProfile = {
           uid: credential.user.uid,
           email: credential.user.email || idVal,
           role: profile.role,
           merchantId: profile.merchantId || ''
         };
-        await loadFirestoreState(firebaseProfile);
-        APP_STATE.adminCreds.id = firebaseProfile.email;
-        pendingLoginRole = firebaseProfile.role;
-        pendingUserId = firebaseProfile.role === 'admin'
-          ? firebaseProfile.email
-          : firebaseProfile.merchantId;
+        await loadCloudState(cloudProfile);
+        APP_STATE.adminCreds.id = cloudProfile.email;
+        pendingLoginRole = cloudProfile.role;
+        pendingUserId = cloudProfile.role === 'admin'
+          ? cloudProfile.email
+          : cloudProfile.merchantId;
         completeAuthenticatedLogin(pendingLoginRole, pendingUserId);
-        firebaseLoginInProgress = false;
+        cloudLoginInProgress = false;
       } catch (error) {
-        firebaseLoginInProgress = false;
-        console.error('Firebase sign-in failed.', error);
-        if (firebaseAuth.currentUser && !cloudSyncReady) {
-          firebaseProfile = null;
-          stopFirestoreListeners();
-          await firebaseAuth.signOut();
+        cloudLoginInProgress = false;
+        console.error('Supabase sign-in failed.', error);
+        if (cloudAuth.currentUser && !cloudSyncReady) {
+          cloudProfile = null;
+          stopCloudListeners();
+          await cloudAuth.signOut();
         }
         var signInErrorCode = error && error.code ? ' (' + error.code + ')' : '';
-        showToast((error.message && error.message.indexOf('Your Firebase user profile has not been provisioned.') === 0
+        var signInMessage = error.message && (
+          error.message.indexOf('Your Supabase user profile has not been provisioned.') === 0 ||
+          error.message.indexOf('Supabase denied ') === 0
+        )
           ? error.message
-          : 'Sign-in failed. Check your email, password, and Firebase user profile.') + signInErrorCode, true);
+          : 'Sign-in failed. Check your email, password, and Supabase user profile.';
+        showToast(signInMessage + signInErrorCode, true);
         refreshCaptcha();
       }
     }
@@ -2112,7 +2107,7 @@
       try {
         await signOutCloudAccount();
       } catch (error) {
-        console.error('Unable to sign out of Firebase.', error);
+        console.error('Unable to sign out of Supabase.', error);
         showToast('Sign-out failed. Close this browser on shared devices.', true);
       }
       document.getElementById('appShell').classList.add('hidden');
@@ -2861,7 +2856,7 @@
                 '<div id="usdtReceivePreview" class="form-field tabular-nums" style="margin-top:4px;background:#f8fafc;display:flex;align-items:center;font-weight:700;color:#16a34a;">0.00 USDT</div>' +
               '</div>' +
               '<div>' +
-                '<label style="font-size:12.5px;color:#606266;">Confirm Firebase password</label>' +
+                '<label style="font-size:12.5px;color:#606266;">Confirm Supabase password</label>' +
                 '<input id="usdtPin" type="password" class="form-field" autocomplete="current-password" style="margin-top:4px;" placeholder="Current account password" />' +
               '</div>' +
             '</div>' +
@@ -2892,7 +2887,7 @@
               '<div><label style="font-size:12.5px;color:#606266;">Account number</label><input id="wdAcc" class="form-field tabular-nums" style="margin-top:4px;" placeholder="Enter bank account number" /></div>' +
               '<div><label style="font-size:12.5px;color:#606266;">IFSC code</label><input id="wdIfsc" class="form-field mono" style="margin-top:4px;text-transform:uppercase;" placeholder="e.g. SBIN0001234" /></div>' +
               '<div><label style="font-size:12.5px;color:#606266;">Amount (₹)</label><input id="wdAmt" type="number" class="form-field tabular-nums" style="margin-top:4px;" placeholder="1000" /></div>' +
-              '<div><label style="font-size:12.5px;color:#606266;">Confirm Firebase password</label><input id="wdPin" type="password" class="form-field" autocomplete="current-password" style="margin-top:4px;" placeholder="Current account password" /></div>' +
+              '<div><label style="font-size:12.5px;color:#606266;">Confirm Supabase password</label><input id="wdPin" type="password" class="form-field" autocomplete="current-password" style="margin-top:4px;" placeholder="Current account password" /></div>' +
             '</div>' +
             '<div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;">' +
               '<button id="submitBankWdBtn" type="button" class="btn btn-blue" onclick="submitWithdrawalRequest()">Submit Withdrawal</button>' +
@@ -3033,13 +3028,12 @@
     }
 
     function verifyWithdrawalAuthenticator(merchant, pinCode) {
-      var user = firebaseAuth && firebaseAuth.currentUser;
+      var user = cloudAuth && cloudAuth.currentUser;
       if (!user || !user.email || !pinCode || String(pinCode).length < 6) return Promise.resolve(false);
-      var credential = window.firebase.auth.EmailAuthProvider.credential(user.email, String(pinCode));
-      return user.reauthenticateWithCredential(credential).then(function () {
+      return cloudAuth.reauthenticate(user.email, String(pinCode)).then(function () {
         return true;
       }).catch(function (error) {
-        console.error('Firebase reauthentication failed before payout.', error);
+        console.error('Supabase reauthentication failed before payout.', error);
         return false;
       });
     }
@@ -3069,7 +3063,7 @@
         return;
       }
       if (pin.length < 6) {
-        showToast('Enter your Firebase account password to confirm this withdrawal.', true);
+        showToast('Enter your Supabase account password to confirm this withdrawal.', true);
         return;
       }
 
@@ -3086,7 +3080,7 @@
       verifyWithdrawalAuthenticator(m, pin).then(function (isValidTotp) {
         if (btn) btn.disabled = false;
         if (!isValidTotp) {
-          showToast('Firebase re-authentication failed. Check your password.', true);
+          showToast('Supabase re-authentication failed. Check your password.', true);
           return;
         }
 
@@ -3221,7 +3215,7 @@
         return;
       }
       if (pin.length < 6) {
-        showToast('Enter your Firebase account password to confirm this withdrawal.', true);
+        showToast('Enter your Supabase account password to confirm this withdrawal.', true);
         return;
       }
 
@@ -3238,7 +3232,7 @@
       verifyWithdrawalAuthenticator(m, pin).then(function (isValidTotp) {
         if (usdtBtn) usdtBtn.disabled = false;
         if (!isValidTotp) {
-          showToast('Firebase re-authentication failed. Check your password.', true);
+          showToast('Supabase re-authentication failed. Check your password.', true);
           return;
         }
 
@@ -3354,7 +3348,7 @@
         '<div class="card">' +
           '<div class="card-header">Payment security</div>' +
           '<div class="card-body">' +
-            '<p style="font-size:13px;color:#606266;line-height:1.55;">Payment passwords are not stored in this browser or in Firestore. Use your Firebase Authentication account security settings; never share your sign-in password.</p>' +
+            '<p style="font-size:13px;color:#606266;line-height:1.55;">Payment passwords are not stored in this browser or in Supabase. Use your Supabase Authentication account security settings; never share your sign-in password.</p>' +
           '</div>' +
         '</div>' +
       '</div>';
@@ -3362,9 +3356,9 @@
 
     async function handleMerchantChangeLoginPassword() {
       var m = getCurrentMerchant();
-      var user = firebaseAuth && firebaseAuth.currentUser;
+      var user = cloudAuth && cloudAuth.currentUser;
       if (!m || !user || !user.email) {
-        showToast('Sign in with Firebase Authentication before changing your password.', true);
+        showToast('Sign in with Supabase Authentication before changing your password.', true);
         return;
       }
       var curVal = (document.getElementById('curLoginPassInput').value || '').trim();
@@ -3385,15 +3379,15 @@
       }
 
       try {
-        var authCredential = window.firebase.auth.EmailAuthProvider.credential(user.email, curVal);
-        await user.reauthenticateWithCredential(authCredential);
-        await user.updatePassword(newVal);
-        recordActivity('Password Updated', m.id, m.balance, m.balance, { credential: 'firebase-auth' });
+        await cloudAuth.reauthenticate(user.email, curVal);
+        var updateResult = await supabaseClient.auth.updateUser({ password: newVal });
+        if (updateResult.error) throw updateResult.error;
+        recordActivity('Password Updated', m.id, m.balance, m.balance, { credential: 'supabase-auth' });
         savePersistedState();
-        showToast('Firebase Authentication password updated.');
+        showToast('Supabase Authentication password updated.');
         renderViewportContent();
       } catch (error) {
-        console.error('Unable to update the Firebase Authentication password.', error);
+        console.error('Unable to update the Supabase Authentication password.', error);
         showToast('Password update failed. Check your current password and try again.', true);
       }
     }
@@ -3674,7 +3668,7 @@
             '<div><label style="font-size:12.5px;color:#606266;">Pay-in Fee (%)</label><input id="edMInFee" type="number" step="0.1" class="form-field tabular-nums" value="' + m.payInFee + '" /></div>' +
             '<div><label style="font-size:12.5px;color:#606266;">Payout Fee (%)</label><input id="edMOutFee" type="number" step="0.1" class="form-field tabular-nums" value="' + m.payoutFee + '" /></div>' +
           '</div>' +
-          '<p style="font-size:12px;color:#92400e;line-height:1.5;">Gateway API secrets cannot be stored in this static app or Firestore. Configure them in a trusted backend.</p>' +
+          '<p style="font-size:12px;color:#92400e;line-height:1.5;">Gateway API secrets cannot be stored in this static app or Supabase. Configure them in a trusted backend.</p>' +
           '<div style="display:flex;justify-content:flex-end;gap:8px;">' +
             '<button class="btn btn-outline" onclick="closeModal()">Cancel</button>' +
             '<button class="btn btn-blue" onclick="saveMerchantEdits(' + idx + ')">Save Changes</button>' +
@@ -4071,19 +4065,19 @@
       reader.readAsDataURL(file);
     }
 
-    // Option 6: Firebase Authentication account settings
+    // Option 6: Supabase Authentication account settings
     function renderAdminSettings() {
       return '<div class="card" style="max-width:540px;">' +
         '<div class="card-header">6. Administrator Authentication</div>' +
         '<div class="card-body">' +
-          '<p style="font-size:13px;color:#606266;line-height:1.55;">Administrator sign-in is managed by Firebase Authentication. Change passwords in Firebase Console. This app never stores an administrator password or PIN; use a trusted MFA enrollment flow if your project requires multi-factor sign-in.</p>' +
-          '<p style="font-size:12px;color:#b45309;line-height:1.55;">Assign the administrator role only in the Firestore Console at <code>users/{uid}</code>. Client-side edits to roles are denied by Firestore Rules.</p>' +
+          '<p style="font-size:13px;color:#606266;line-height:1.55;">Administrator sign-in is managed by Supabase Authentication. Change passwords in Supabase Console. This app never stores an administrator password or PIN; use a trusted MFA enrollment flow if your project requires multi-factor sign-in.</p>' +
+          '<p style="font-size:12px;color:#b45309;line-height:1.55;">Assign roles only by inserting the authenticated user UID into <code>public.tbpay_profiles</code> in Supabase. Client-side role changes are blocked by row-level security.</p>' +
         '</div>' +
       '</div>' +
       '<div class="card" style="max-width:720px;margin-top:16px;">' +
         '<div class="card-header">Upstream Gateway Configuration</div>' +
         '<div class="card-body">' +
-          '<p style="font-size:12px;color:#92400e;line-height:1.55;">Only non-secret metadata is synced to <code>admin_config/gateway</code>. API keys must be stored and used by a trusted backend, never in Firestore or this browser app.</p>' +
+          '<p style="font-size:12px;color:#92400e;line-height:1.55;">Only non-secret metadata is synced to <code>admin_config/gateway</code>. API keys must be stored and used by a trusted backend, never in Supabase or this browser app.</p>' +
           '<label>Merchant ID<input id="gatewayMerchantId" class="form-field" value="' + escapeHtml((APP_STATE.gatewayConfig || {}).merchantId || '') + '" /></label>' +
           '<label style="display:block;margin-top:10px;">Display name<input id="gatewayDisplayName" class="form-field" value="' + escapeHtml((APP_STATE.gatewayConfig || {}).displayName || '') + '" /></label>' +
           '<label style="display:block;margin-top:10px;">HTTPS endpoint<input id="gatewayEndpoint" class="form-field" type="url" value="' + escapeHtml((APP_STATE.gatewayConfig || {}).endpoint || '') + '" /></label>' +
@@ -4093,7 +4087,7 @@
       '<div class="card" style="max-width:720px;margin-top:16px;">' +
         '<div class="card-header">Persistent Data Backup &amp; Controls</div>' +
         '<div class="card-body">' +
-          '<p style="font-size:12.5px;color:#606266;line-height:1.55;">Financial records sync through Firestore and are cached locally. JSON backup includes transaction history, wallet balances, saved beneficiaries, ledger and audit entries, but never authentication passwords or gateway API keys.</p>' +
+          '<p style="font-size:12.5px;color:#606266;line-height:1.55;">Financial records sync through Supabase and are cached locally. JSON backup includes transaction history, wallet balances, saved beneficiaries, ledger and audit entries, but never authentication passwords or gateway API keys.</p>' +
           '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
             '<button class="btn btn-blue" onclick="exportFullActivity(\'json\')">Export Full History (JSON)</button>' +
             '<button class="btn btn-outline" onclick="exportFullActivity(\'csv\')">Export Full History (CSV)</button>' +
@@ -4105,7 +4099,7 @@
     }
 
     function saveGatewayConfig() {
-      if (!firestoreProfileIsAdmin()) {
+      if (!cloudProfileIsAdmin()) {
         showToast('Only an authenticated administrator can change gateway settings.', true);
         return;
       }
@@ -4120,7 +4114,7 @@
         endpoint: endpoint
       };
       savePersistedState();
-      showToast('Gateway metadata saved. API keys are not stored in Firestore.');
+      showToast('Gateway metadata saved. API keys are not stored in Supabase.');
     }
 
     function downloadDataFile(filename, contents, mimeType) {
@@ -4255,7 +4249,7 @@
       APP_STATE.activityLog = auditHistory;
       recordActivity('Demo Data Reset', '', 0, 0);
       savePersistedState();
-      APP_STATE.adminCreds.id = (firebaseAuth.currentUser && firebaseAuth.currentUser.email) || '';
+      APP_STATE.adminCreds.id = (cloudAuth.currentUser && cloudAuth.currentUser.email) || '';
       var accountLabel = document.getElementById('topbarAccountLabel');
       if (accountLabel) accountLabel.textContent = APP_STATE.adminCreds.id;
       renderShell();
@@ -4263,7 +4257,7 @@
     }
 
     function saveAdminCredentials() {
-      showToast('Manage administrator credentials in Firebase Authentication.', true);
+      showToast('Manage administrator credentials in Supabase Authentication.', true);
     }
 
     // Generate merchant profile IDs without creating authentication credentials.
@@ -4764,12 +4758,311 @@
       }
     }
 
-    function isFirebaseConfigured() {
-      return ['apiKey', 'authDomain', 'projectId', 'appId'].every(function (key) {
-        return typeof firebaseConfig[key] === 'string' &&
-          firebaseConfig[key].length > 0 &&
-          firebaseConfig[key].indexOf('YOUR_') !== 0;
+    var supabaseClient = null;
+    var cloudAuthUser = null;
+    var CLOUD_RECORDS_TABLE = 'tbpay_records';
+    var CLOUD_PROFILES_TABLE = 'tbpay_profiles';
+
+    function isCloudConfigured() {
+      return typeof supabaseConfig.url === 'string' &&
+        /^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(supabaseConfig.url) &&
+        typeof supabaseConfig.publishableKey === 'string' &&
+        supabaseConfig.publishableKey.indexOf('sb_publishable_') === 0;
+    }
+
+    function makeCloudSnapshot(collectionName, row) {
+      var id = row ? row.doc_id : '';
+      var data = row ? row.data : null;
+      if (collectionName === 'users' && row) {
+        id = row.user_id;
+        data = { role: row.role, merchantId: row.merchant_id || '' };
+      }
+      return {
+        id: id,
+        exists: !!row,
+        data: function () { return data ? Object.assign({}, data) : undefined; }
+      };
+    }
+
+    async function readCloudRows(collectionName, docId, filters) {
+      if (collectionName === 'users') {
+        var profiles = [];
+        var profileOffset = 0;
+        var profilePage;
+        do {
+          var profileQuery = supabaseClient.from(CLOUD_PROFILES_TABLE)
+            .select('user_id,role,merchant_id')
+            .range(profileOffset, profileOffset + 999);
+          if (docId) profileQuery = profileQuery.eq('user_id', docId);
+          (filters || []).forEach(function (filter) {
+            if (filter.field === 'merchantId') profileQuery = profileQuery.eq('merchant_id', filter.value);
+          });
+          var profileResult = await profileQuery;
+          if (profileResult.error) throw profileResult.error;
+          profilePage = profileResult.data || [];
+          profiles = profiles.concat(profilePage);
+          profileOffset += profilePage.length;
+        } while (profilePage.length === 1000 && !docId);
+        return profiles.map(function (row) {
+          return {
+            user_id: row.user_id,
+            role: row.role,
+            merchant_id: row.merchant_id,
+            doc_id: row.user_id,
+            data: { role: row.role, merchantId: row.merchant_id || '' }
+          };
+        });
+      }
+
+      var records = [];
+      var offset = 0;
+      var recordPage;
+      do {
+        var query = supabaseClient.from(CLOUD_RECORDS_TABLE)
+          .select('doc_id,data')
+          .eq('collection_name', collectionName)
+          .range(offset, offset + 999);
+        if (docId) query = query.eq('doc_id', docId);
+        (filters || []).forEach(function (filter) {
+          if (filter.field === 'merchantId') query = query.eq('merchant_id', filter.value);
+        });
+        var result = await query;
+        if (result.error) throw result.error;
+        recordPage = result.data || [];
+        records = records.concat(recordPage);
+        offset += recordPage.length;
+      } while (recordPage.length === 1000 && !docId);
+      return records;
+    }
+
+    function makeCloudQuery(collectionName, docId, filters) {
+      var ref = {
+        collectionName: collectionName,
+        docId: docId,
+        get: async function () {
+          var rows = await readCloudRows(collectionName, docId, filters);
+          if (docId) return makeCloudSnapshot(collectionName, rows[0] || null);
+          var docs = rows.map(function (row) {
+            var snapshot = makeCloudSnapshot(collectionName, row);
+            snapshot.data = function () {
+              return Object.assign({ id: snapshot.id }, row.data || {});
+            };
+            return snapshot;
+          });
+          return { docs: docs, size: docs.length, empty: docs.length === 0 };
+        },
+        where: function (field, operator, value) {
+          if (operator !== '==') throw new Error('Only equality filters are supported.');
+          return makeCloudQuery(collectionName, docId, (filters || []).concat([
+            { field: field, value: value }
+          ]));
+        },
+        onSnapshot: function (callback, onError) {
+          var stopped = false;
+          var lastValue = '';
+          var refresh = async function () {
+            try {
+              var snapshot = await ref.get();
+              var serialized = JSON.stringify(docId
+                ? (snapshot.exists ? snapshot.data() : null)
+                : snapshot.docs.map(function (doc) { return doc.data(); }));
+              if (!stopped && serialized !== lastValue) {
+                lastValue = serialized;
+                callback(snapshot);
+              }
+            } catch (error) {
+              if (!stopped && onError) onError(error);
+            }
+          };
+          refresh();
+          var timer = setInterval(refresh, 3000);
+          return function () {
+            stopped = true;
+            clearInterval(timer);
+          };
+        }
+      };
+
+      if (docId) {
+        ref.set = async function (data, options) {
+          await commitCloudRecords([{
+            collection: collectionName,
+            id: docId,
+            data: data,
+            merge: !!(options && options.merge)
+          }]);
+        };
+        ref.update = async function (data) {
+          await commitCloudRecords([{
+            collection: collectionName,
+            id: docId,
+            data: data,
+            merge: true
+          }]);
+        };
+        ref.delete = async function () {
+          var result = await supabaseClient.from(CLOUD_RECORDS_TABLE)
+            .delete()
+            .eq('collection_name', collectionName)
+            .eq('doc_id', docId);
+          if (result.error) throw result.error;
+        };
+      }
+      return ref;
+    }
+
+    async function commitCloudRecords(records) {
+      var result = await supabaseClient.rpc('tbpay_commit_records', {
+        p_writes: records.map(function (record) {
+          return {
+            collection: record.collection,
+            id: record.id,
+            data: record.data,
+            merge: !!record.merge,
+            has_expected: Object.prototype.hasOwnProperty.call(record, 'expected'),
+            expected_data: record.expected === undefined ? null : record.expected
+          };
+        })
       });
+      if (result.error) throw result.error;
+    }
+
+    function createSupabaseStore() {
+      return {
+        collection: function (collectionName) {
+          return {
+            doc: function (docId) {
+              return makeCloudQuery(collectionName, String(docId), []);
+            },
+            get: function () {
+              return makeCloudQuery(collectionName, '', []).get();
+            },
+            where: function (field, operator, value) {
+              return makeCloudQuery(collectionName, '', []).where(field, operator, value);
+            },
+            onSnapshot: function (callback, onError) {
+              return makeCloudQuery(collectionName, '', []).onSnapshot(callback, onError);
+            }
+          };
+        },
+        batch: function () {
+          var records = [];
+          return {
+            set: function (ref, data, options) {
+              records.push({
+                collection: ref.collectionName,
+                id: ref.docId,
+                data: data,
+                merge: !!(options && options.merge)
+              });
+            },
+            update: function (ref, data) {
+              records.push({
+                collection: ref.collectionName,
+                id: ref.docId,
+                data: data,
+                merge: true
+              });
+            },
+            delete: function (ref) {
+              records.push({ collection: ref.collectionName, id: ref.docId, delete: true });
+            },
+            commit: async function () {
+              var writes = records.filter(function (record) { return !record.delete; });
+              if (writes.length) await commitCloudRecords(writes);
+              for (var i = 0; i < records.length; i += 1) {
+                if (!records[i].delete) continue;
+                var result = await supabaseClient.from(CLOUD_RECORDS_TABLE)
+                  .delete()
+                  .eq('collection_name', records[i].collection)
+                  .eq('doc_id', records[i].id);
+                if (result.error) throw result.error;
+              }
+            }
+          };
+        },
+        runTransaction: async function (callback) {
+          var expected = {};
+          var writes = [];
+          var transaction = {
+            get: async function (ref) {
+              var snapshot = await ref.get();
+              var key = ref.collectionName + '/' + ref.docId;
+              expected[key] = snapshot.exists ? snapshot.data() : null;
+              return snapshot;
+            },
+            set: function (ref, data, options) {
+              writes.push({
+                collection: ref.collectionName,
+                id: ref.docId,
+                data: data,
+                merge: !!(options && options.merge)
+              });
+            },
+            update: function (ref, data) {
+              writes.push({
+                collection: ref.collectionName,
+                id: ref.docId,
+                data: data,
+                merge: true
+              });
+            },
+            delete: function (ref) {
+              writes.push({ collection: ref.collectionName, id: ref.docId, delete: true });
+            }
+          };
+          var value = await callback(transaction);
+          var checkedWrites = writes.map(function (write) {
+            var key = write.collection + '/' + write.id;
+            if (Object.prototype.hasOwnProperty.call(expected, key)) {
+              write.expected = expected[key];
+            }
+            return write;
+          });
+          var recordWrites = checkedWrites.filter(function (write) { return !write.delete; });
+          if (recordWrites.length) await commitCloudRecords(recordWrites);
+          for (var i = 0; i < checkedWrites.length; i += 1) {
+            if (!checkedWrites[i].delete) continue;
+            var result = await supabaseClient.from(CLOUD_RECORDS_TABLE)
+              .delete()
+              .eq('collection_name', checkedWrites[i].collection)
+              .eq('doc_id', checkedWrites[i].id);
+            if (result.error) throw result.error;
+          }
+          return value;
+        }
+      };
+    }
+
+    function createSupabaseAuth() {
+      return {
+        get currentUser() { return cloudAuthUser; },
+        signInWithEmailAndPassword: async function (email, password) {
+          var result = await supabaseClient.auth.signInWithPassword({ email: email, password: password });
+          if (result.error) throw result.error;
+          cloudAuthUser = result.data.user;
+          return { user: cloudAuthUser };
+        },
+        signOut: async function () {
+          var result = await supabaseClient.auth.signOut();
+          if (result.error) throw result.error;
+          cloudAuthUser = null;
+        },
+        setPersistence: function () { return Promise.resolve(); },
+        onAuthStateChanged: function (callback) {
+          var result = supabaseClient.auth.onAuthStateChange(function (_event, session) {
+            cloudAuthUser = session ? session.user : null;
+            setTimeout(function () { callback(cloudAuthUser); }, 0);
+          });
+          return function () { result.data.subscription.unsubscribe(); };
+        },
+        reauthenticate: async function (email, password) {
+          var result = await supabaseClient.auth.signInWithPassword({ email: email, password: password });
+          if (result.error) throw result.error;
+          cloudAuthUser = result.data.user;
+          return cloudAuthUser;
+        }
+      };
     }
 
     function sanitizeMerchantRecord(merchant) {
@@ -4787,33 +5080,33 @@
       return safe;
     }
 
-    function stopFirestoreListeners() {
-      firestoreListeners.forEach(function (unsubscribe) {
+    function stopCloudListeners() {
+      cloudListeners.forEach(function (unsubscribe) {
         if (typeof unsubscribe === 'function') unsubscribe();
       });
-      firestoreListeners = [];
+      cloudListeners = [];
     }
 
-    function firestoreProfileIsAdmin() {
-      return !!firebaseProfile && firebaseProfile.role === 'admin';
+    function cloudProfileIsAdmin() {
+      return !!cloudProfile && cloudProfile.role === 'admin';
     }
 
-    function firestoreQuery(collectionName) {
-      var collection = firestoreDb.collection(collectionName);
-      return firestoreProfileIsAdmin()
+    function cloudQuery(collectionName) {
+      var collection = cloudStore.collection(collectionName);
+      return cloudProfileIsAdmin()
         ? collection
-        : collection.where('merchantId', '==', firebaseProfile.merchantId);
+        : collection.where('merchantId', '==', cloudProfile.merchantId);
     }
 
-    function cacheFirestoreDocument(collectionName, id, data) {
-      firestoreWriteCache[collectionName + '/' + id] = JSON.stringify(data);
+    function cacheCloudDocument(collectionName, id, data) {
+      cloudWriteCache[collectionName + '/' + id] = JSON.stringify(data);
     }
 
-    function applyFirestoreCollection(collectionName, snapshot) {
+    function applyCloudCollection(collectionName, snapshot) {
       var records = snapshot.docs.map(function (doc) {
         var data = doc.data() || {};
         data.id = doc.id;
-        cacheFirestoreDocument(collectionName, doc.id, doc.data() || {});
+        cacheCloudDocument(collectionName, doc.id, doc.data() || {});
         return data;
       });
 
@@ -4843,9 +5136,9 @@
       }
     }
 
-    async function loadFirestoreState(profile) {
-      stopFirestoreListeners();
-      firestoreWriteCache = {};
+    async function loadCloudState(profile) {
+      stopCloudListeners();
+      cloudWriteCache = {};
       var isAdmin = profile.role === 'admin';
       var legacyState = {
         merchants: APP_STATE.merchants.map(sanitizeMerchantRecord),
@@ -4856,17 +5149,17 @@
         activityLog: APP_STATE.activityLog.slice(),
         savedAccounts: APP_STATE.savedAccounts.slice()
       };
-      var merchantRef = isAdmin ? null : firestoreDb.collection('merchants').doc(profile.merchantId);
+      var merchantRef = isAdmin ? null : cloudStore.collection('merchants').doc(profile.merchantId);
       var merchantQuery = isAdmin
-        ? firestoreDb.collection('merchants').get()
+        ? cloudStore.collection('merchants').get()
         : merchantRef.get();
       var dataQueries = [
         merchantQuery,
-        firestoreQuery('deposits').get(),
-        firestoreQuery('payouts').get(),
-        firestoreQuery('activity_logs').get(),
-        firestoreQuery('cash_flow').get(),
-        firestoreQuery('ledger_entries').get()
+        cloudQuery('deposits').get(),
+        cloudQuery('payouts').get(),
+        cloudQuery('activity_logs').get(),
+        cloudQuery('cash_flow').get(),
+        cloudQuery('ledger_entries').get()
       ];
       var dataQueryNames = [
         'merchants',
@@ -4878,44 +5171,24 @@
       ];
       var results = await Promise.all(dataQueries.map(function (query, index) {
         return query.catch(function (error) {
-          throw new Error('Firestore denied ' + dataQueryNames[index] + ': ' + (error.code || error.message || 'permission denied'));
+          throw new Error('Supabase denied ' + dataQueryNames[index] + ': ' + (error.code || error.message || 'permission denied'));
         });
       }));
       var remoteRecordCount = results.reduce(function (count, result) {
         return count + (result.docs ? result.docs.length : (result.exists ? 1 : 0));
       }, 0);
       if (isAdmin) {
-        var sensitiveMerchantFields = [
-          'password', 'paymentPassword', 'googleAuthKey',
-          'payInApiKey', 'payoutApiKey', 'apiKey', 'secretKey', 'accessToken'
-        ];
-        var cleanupBatch = firestoreDb.batch();
-        var cleanupCount = 0;
-        results[0].docs.forEach(function (doc) {
-          var data = doc.data() || {};
-          var removals = {};
-          sensitiveMerchantFields.forEach(function (field) {
-            if (Object.prototype.hasOwnProperty.call(data, field)) {
-              removals[field] = window.firebase.firestore.FieldValue.delete();
-            }
-          });
-          if (Object.keys(removals).length) {
-            cleanupBatch.update(doc.ref, removals);
-            cleanupCount += 1;
-          }
-        });
-        if (cleanupCount) await cleanupBatch.commit();
       }
       var hasLegacyData = legacyState.merchants.length || legacyState.payInOrders.length ||
         legacyState.payoutOrders.length || legacyState.activityLog.length;
       var importLegacyData = isAdmin && remoteRecordCount === 0 && hasLegacyData &&
-        window.confirm('Firestore is empty. Import this browser’s existing data? Passwords and API keys will be excluded.');
+        window.confirm('Supabase is empty. Import this browser’s existing data? Passwords and API keys will be excluded.');
 
       if (isAdmin) {
         APP_STATE.merchants = results[0].docs.map(function (doc) {
           var data = doc.data() || {};
           data.id = doc.id;
-          cacheFirestoreDocument('merchants', doc.id, doc.data() || {});
+          cacheCloudDocument('merchants', doc.id, doc.data() || {});
           return sanitizeMerchantRecord(data);
         });
       } else {
@@ -4924,7 +5197,7 @@
         }
         var merchantData = results[0].data() || {};
         merchantData.id = results[0].id;
-        cacheFirestoreDocument('merchants', results[0].id, results[0].data() || {});
+        cacheCloudDocument('merchants', results[0].id, results[0].data() || {});
         APP_STATE.merchants = [sanitizeMerchantRecord(merchantData)];
       }
       APP_STATE.savedAccounts = [];
@@ -4936,7 +5209,7 @@
       ['deposits', 'payouts', 'activity_logs', 'cash_flow', 'ledger_entries'].forEach(function (name, index) {
         var collectionSnapshot = results[index + 1];
         collectionSnapshot.docs.forEach(function (doc) {
-          cacheFirestoreDocument(name, doc.id, doc.data() || {});
+          cacheCloudDocument(name, doc.id, doc.data() || {});
         });
         var records = collectionSnapshot.docs.map(function (doc) {
           var data = doc.data() || {};
@@ -4960,49 +5233,49 @@
       }
 
       if (isAdmin) {
-        var gatewaySnapshot = await firestoreDb.collection('admin_config').doc('gateway').get();
+        var gatewaySnapshot = await cloudStore.collection('admin_config').doc('gateway').get();
         var gatewayData = gatewaySnapshot.exists ? gatewaySnapshot.data() : {};
         APP_STATE.gatewayConfig = {
           merchantId: gatewayData.merchantId || '',
           displayName: gatewayData.displayName || '',
           endpoint: gatewayData.endpoint || ''
         };
-        if (gatewaySnapshot.exists) cacheFirestoreDocument('admin_config', 'gateway', APP_STATE.gatewayConfig);
+        if (gatewaySnapshot.exists) cacheCloudDocument('admin_config', 'gateway', APP_STATE.gatewayConfig);
       }
       refreshWalletMetrics();
       cloudSyncReady = true;
-      firestoreReady = true;
+      cloudStoreReady = true;
 
       if (isAdmin) {
-        firestoreListeners.push(firestoreDb.collection('merchants').onSnapshot(
-          function (snapshot) { applyFirestoreCollection('merchants', snapshot); },
-          onFirestoreListenerError
+        cloudListeners.push(cloudStore.collection('merchants').onSnapshot(
+          function (snapshot) { applyCloudCollection('merchants', snapshot); },
+          onCloudListenerError
         ));
       } else {
-        firestoreListeners.push(merchantRef.onSnapshot(function (snapshot) {
+        cloudListeners.push(merchantRef.onSnapshot(function (snapshot) {
           if (!snapshot.exists) {
             showToast('Your merchant record was removed. Contact the administrator.', true);
             return;
           }
           var data = snapshot.data() || {};
           data.id = snapshot.id;
-          cacheFirestoreDocument('merchants', snapshot.id, snapshot.data() || {});
+          cacheCloudDocument('merchants', snapshot.id, snapshot.data() || {});
           APP_STATE.merchants = [sanitizeMerchantRecord(data)];
           APP_STATE.savedAccounts = (data.savedBankAccounts || []).map(function (account) {
             return Object.assign({ merchantId: data.id }, account);
           });
           refreshWalletMetrics();
           if (!document.getElementById('appShell').classList.contains('hidden')) renderShell();
-        }, onFirestoreListenerError));
+        }, onCloudListenerError));
       }
       ['deposits', 'payouts', 'activity_logs', 'cash_flow', 'ledger_entries'].forEach(function (name) {
-        firestoreListeners.push(firestoreQuery(name).onSnapshot(
-          function (snapshot) { applyFirestoreCollection(name, snapshot); },
-          onFirestoreListenerError
+        cloudListeners.push(cloudQuery(name).onSnapshot(
+          function (snapshot) { applyCloudCollection(name, snapshot); },
+          onCloudListenerError
         ));
       });
       if (isAdmin) {
-        firestoreListeners.push(firestoreDb.collection('admin_config').doc('gateway').onSnapshot(
+        cloudListeners.push(cloudStore.collection('admin_config').doc('gateway').onSnapshot(
           function (snapshot) {
             var gatewayData = snapshot.exists ? snapshot.data() : {};
             APP_STATE.gatewayConfig = {
@@ -5010,24 +5283,24 @@
               displayName: gatewayData.displayName || '',
               endpoint: gatewayData.endpoint || ''
             };
-            if (snapshot.exists) cacheFirestoreDocument('admin_config', 'gateway', APP_STATE.gatewayConfig);
+            if (snapshot.exists) cacheCloudDocument('admin_config', 'gateway', APP_STATE.gatewayConfig);
             if (!document.getElementById('appShell').classList.contains('hidden')) renderShell();
           },
-          onFirestoreListenerError
+          onCloudListenerError
         ));
       }
       savePersistedState();
     }
 
-    function onFirestoreListenerError(error) {
-      console.error('Firestore realtime listener failed.', error);
-      showToast('Realtime sync stopped. Check Firestore Rules and your network.', true);
+    function onCloudListenerError(error) {
+      console.error('Supabase realtime listener failed.', error);
+      showToast('Realtime sync stopped. Check Supabase row-level security and your network.', true);
     }
 
     function cloudDocumentsForState(snapshot) {
       var documents = [];
-      var isAdmin = firestoreProfileIsAdmin();
-      var merchantId = firebaseProfile && firebaseProfile.merchantId;
+      var isAdmin = cloudProfileIsAdmin();
+      var merchantId = cloudProfile && cloudProfile.merchantId;
       var add = function (collection, id, data) {
         if (!id || !data) return;
         documents.push({ collection: collection, id: String(id), data: data });
@@ -5074,21 +5347,21 @@
       });
       (snapshot.activityLog || []).forEach(function (entry) {
         if (isAdmin || entry.merchantId === merchantId) {
-          var log = Object.assign({}, entry, { actorUid: firebaseAuth.currentUser.uid });
+          var log = Object.assign({}, entry, { actorUid: cloudAuth.currentUser.uid });
           delete log.id;
           add('activity_logs', entry.id, log);
         }
       });
       (snapshot.cashFlow || []).forEach(function (entry) {
         if (isAdmin || entry.merchantId === merchantId) {
-          var cashFlow = Object.assign({}, entry, { actorUid: firebaseAuth.currentUser.uid });
+          var cashFlow = Object.assign({}, entry, { actorUid: cloudAuth.currentUser.uid });
           var id = 'cf_' + encodeURIComponent([entry.txId, entry.type, entry.time].join('_')).replace(/%/g, '_');
           add('cash_flow', id, cashFlow);
         }
       });
       (snapshot.ledgerEntries || []).forEach(function (entry) {
         if (isAdmin || entry.merchantId === merchantId) {
-          var ledger = Object.assign({}, entry, { actorUid: firebaseAuth.currentUser.uid });
+          var ledger = Object.assign({}, entry, { actorUid: cloudAuth.currentUser.uid });
           delete ledger.id;
           add('ledger_entries', entry.id, ledger);
         }
@@ -5104,21 +5377,21 @@
     }
 
     function queueCloudSave(snapshot) {
-      if (!cloudSyncReady || !firestoreDb || !firebaseProfile || !firebaseAuth.currentUser) return;
+      if (!cloudSyncReady || !cloudStore || !cloudProfile || !cloudAuth.currentUser) return;
       cloudSaveQueue = cloudSaveQueue.then(async function () {
         var documents = cloudDocumentsForState(snapshot);
         for (var start = 0; start < documents.length; start += 400) {
-          var batch = firestoreDb.batch();
+          var batch = cloudStore.batch();
           var changed = [];
           documents.slice(start, start + 400).forEach(function (documentData) {
             var key = documentData.collection + '/' + documentData.id;
             var serialized = JSON.stringify(documentData.data);
-            var cached = firestoreWriteCache[key];
+            var cached = cloudWriteCache[key];
             if (cached === serialized) return;
             if (cached && documentData.collection === 'activity_logs') return;
-            if (cached && !firestoreProfileIsAdmin() &&
+            if (cached && !cloudProfileIsAdmin() &&
                 ['payouts', 'cash_flow', 'ledger_entries'].indexOf(documentData.collection) !== -1) return;
-            if (cached && !firestoreProfileIsAdmin() && documentData.collection === 'deposits') {
+            if (cached && !cloudProfileIsAdmin() && documentData.collection === 'deposits') {
               var previous = JSON.parse(cached);
               var changedKeys = Object.keys(documentData.data).filter(function (field) {
                 return JSON.stringify(previous[field]) !== JSON.stringify(documentData.data[field]);
@@ -5128,7 +5401,7 @@
               }) || documentData.data.status !== 'Pending') return;
             }
             batch.set(
-              firestoreDb.collection(documentData.collection).doc(documentData.id),
+              cloudStore.collection(documentData.collection).doc(documentData.id),
               documentData.data,
               { merge: true }
             );
@@ -5137,95 +5410,99 @@
           if (!changed.length) continue;
           await batch.commit();
           changed.forEach(function (documentData) {
-            firestoreWriteCache[documentData.key] = documentData.serialized;
+            cloudWriteCache[documentData.key] = documentData.serialized;
           });
         }
       }).catch(function (error) {
-        console.error('Unable to sync TB PAY data to Firestore.', error);
-        showToast('Firestore sync failed. Check your Firebase setup and Firestore Rules.', true);
+        console.error('Unable to sync TB PAY data to Supabase.', error);
+        showToast('Supabase sync failed. Check your Supabase setup and row-level security policies.', true);
       });
     }
 
-    async function restoreFirebaseSession(currentUser) {
-      if (!currentUser || firebaseProfile || firebaseLoginInProgress || firebaseSessionRestoreInProgress) return;
-      firebaseSessionRestoreInProgress = true;
+    async function restoreCloudSession(currentUser) {
+      if (!currentUser || cloudProfile || cloudLoginInProgress || cloudSessionRestoreInProgress) return;
+      cloudSessionRestoreInProgress = true;
       try {
-        var profileSnapshot = await firestoreDb.collection('users').doc(currentUser.uid).get();
-        if (!profileSnapshot.exists) throw new Error('Your Firebase user profile has not been provisioned.');
+        var profileSnapshot = await cloudStore.collection('users').doc(currentUser.uid).get();
+        if (!profileSnapshot.exists) throw new Error('Your Supabase user profile has not been provisioned.');
         var profile = profileSnapshot.data() || {};
-        if (profile.role !== 'admin' && profile.role !== 'merchant') throw new Error('Invalid Firebase user role.');
+        if (profile.role !== 'admin' && profile.role !== 'merchant') throw new Error('Invalid Supabase user role.');
         if (profile.role === 'merchant' && !profile.merchantId) throw new Error('Merchant profile is missing merchantId.');
-        firebaseProfile = {
+        cloudProfile = {
           uid: currentUser.uid,
           email: currentUser.email || '',
           role: profile.role,
           merchantId: profile.merchantId || ''
         };
-        await loadFirestoreState(firebaseProfile);
-        APP_STATE.adminCreds.id = firebaseProfile.email;
+        await loadCloudState(cloudProfile);
+        APP_STATE.adminCreds.id = cloudProfile.email;
         completeAuthenticatedLogin(
           profile.role,
           profile.role === 'admin' ? currentUser.email : profile.merchantId
         );
       } catch (error) {
-        console.error('Unable to restore the Firebase session.', error);
+        console.error('Unable to restore the Supabase session.', error);
         var restoreErrorCode = error && error.code ? ' (' + error.code + ')' : '';
-        var restoreErrorDetail = error && error.message && error.message.indexOf('Firestore denied ') === 0
+        var restoreErrorDetail = error && error.message && error.message.indexOf('Supabase denied ') === 0
           ? ' ' + error.message
           : '';
-        showToast('Could not restore your Firebase session. Sign in again.' + restoreErrorCode + restoreErrorDetail, true);
-        firebaseProfile = null;
-        stopFirestoreListeners();
+        showToast('Could not restore your Supabase session. Sign in again.' + restoreErrorCode + restoreErrorDetail, true);
+        cloudProfile = null;
+        stopCloudListeners();
         cloudSyncReady = false;
-        firestoreReady = false;
-        await firebaseAuth.signOut();
+        cloudStoreReady = false;
+        await cloudAuth.signOut();
       } finally {
-        firebaseSessionRestoreInProgress = false;
+        cloudSessionRestoreInProgress = false;
       }
     }
 
     async function initializeCloudSync() {
-      if (!isFirebaseConfigured()) {
+      if (!isCloudConfigured()) {
         showAppLogin();
         return;
       }
-      if (!window.firebase || !window.firebase.auth || !window.firebase.firestore) {
-        firebaseInitAttempts += 1;
-        if (firebaseInitAttempts <= 20) {
+      if (!window.supabase || !window.supabase.createClient) {
+        cloudInitAttempts += 1;
+        if (cloudInitAttempts <= 20) {
           setTimeout(initializeCloudSync, 300);
         } else {
-          console.error('Firebase Web SDK failed to load.');
-          showToast('Firebase could not load. Check the network and reload.', true);
+          console.error('Supabase SDK failed to load.');
+          showToast('Supabase could not load. Check the network and reload.', true);
         }
         return;
       }
-      if (!firebaseAuth) {
-        var app = window.firebase.apps.length
-          ? window.firebase.app()
-          : window.firebase.initializeApp(firebaseConfig);
-        firebaseAuth = app.auth();
-        firestoreDb = app.firestore();
-        firebasePersistenceReady = firebaseAuth.setPersistence(window.firebase.auth.Auth.Persistence.LOCAL).catch(function (error) {
-          console.error('Unable to enable Firebase Auth persistence.', error);
-          throw error;
+      if (!cloudAuth) {
+        supabaseClient = window.supabase.createClient(supabaseConfig.url, supabaseConfig.publishableKey, {
+          auth: {
+            persistSession: true,
+            autoRefreshToken: true,
+            detectSessionInUrl: false
+          }
+        });
+        cloudAuth = createSupabaseAuth();
+        cloudStore = createSupabaseStore();
+        cloudPersistenceReady = Promise.resolve();
+      }
+      if (!cloudAuthObserverRegistered) {
+        cloudAuthObserverRegistered = true;
+        cloudAuth.onAuthStateChanged(function (user) {
+          if (user) restoreCloudSession(user);
         });
       }
-      if (!firebaseAuthObserverRegistered) {
-        firebaseAuthObserverRegistered = true;
-        firebaseAuth.onAuthStateChanged(function (user) {
-          if (user) restoreFirebaseSession(user);
-        });
-      }
-      if (firebaseAuth.currentUser) await restoreFirebaseSession(firebaseAuth.currentUser);
+      var sessionResult = await supabaseClient.auth.getSession();
+      if (sessionResult.error) throw sessionResult.error;
+      cloudAuthUser = sessionResult.data.session ? sessionResult.data.session.user : null;
+      if (cloudAuth.currentUser) await restoreCloudSession(cloudAuth.currentUser);
     }
 
     async function signOutCloudAccount() {
-      stopFirestoreListeners();
+      stopCloudListeners();
       await cloudSaveQueue;
       cloudSyncReady = false;
-      firestoreReady = false;
-      firebaseProfile = null;
-      if (firebaseAuth) await firebaseAuth.signOut();
+      cloudStoreReady = false;
+      cloudProfile = null;
+      if (cloudAuth) await cloudAuth.signOut();
     }
 
     function launchUpiIntent(appKey) {
@@ -5330,7 +5607,7 @@
           '<td><span class="badge ' + (merchant.status === 'Active' ? 'badge-success' : 'badge-failed') + '">' + escapeHtml(merchant.status || 'Active') + '</span></td></tr>';
       }).join('');
       return '<div class="card"><div class="card-header">7. Merchant Profile Registration</div><div class="card-body">' +
-        '<p style="font-size:13px;color:#92400e;line-height:1.55;">Create the merchant profile here, then provision the user in Firebase Authentication and add <code>users/{uid}</code> with <code>role: \"merchant\"</code> and this <code>merchantId</code>. Passwords and payment passwords are never generated or stored by this app.</p>' +
+        '<p style="font-size:13px;color:#92400e;line-height:1.55;">Create the merchant profile here, then add a Supabase Auth user with email <code>&lt;merchantId&gt;@tbpay.local</code>. Insert that user UID into <code>public.tbpay_profiles</code> with role <code>merchant</code> and this merchant ID. Passwords are never stored in merchant records.</p>' +
         '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;">' +
           '<label>Merchant name<input id="regMerchantName" class="form-field" value="' + escapeHtml(draft.name) + '" /></label>' +
           '<label>Merchant ID<input id="regMerchantId" class="form-field tabular-nums" value="' + escapeHtml(draft.id) + '" readonly /></label>' +
@@ -5378,16 +5655,16 @@
       savePersistedState();
       ensureRegDraft(true);
       renderViewportContent();
-      showToast('Profile created. Provision the Firebase Auth user and users/{uid} role document before sign-in.');
+      showToast('Profile created. Add the Supabase Auth user and its tbpay_profiles row before sign-in.');
     }
 
-    function createFirestoreActivity(action, merchantId, beforeBalance, afterBalance, details) {
+    function createCloudActivity(action, merchantId, beforeBalance, afterBalance, details) {
       return {
         id: 'ACT-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10),
         action: action,
-        actor: firestoreProfileIsAdmin() ? 'Admin' : 'Merchant',
-        actorId: firebaseAuth.currentUser.uid,
-        actorUid: firebaseAuth.currentUser.uid,
+        actor: cloudProfileIsAdmin() ? 'Admin' : 'Merchant',
+        actorId: cloudAuth.currentUser.uid,
+        actorUid: cloudAuth.currentUser.uid,
         merchantId: merchantId || '',
         beforeBalance: Number(beforeBalance || 0),
         afterBalance: Number(afterBalance || 0),
@@ -5397,20 +5674,20 @@
     }
 
     async function adminHandlePayin(orderNo, isApprove) {
-      if (!firestoreReady || !firestoreProfileIsAdmin()) {
+      if (!cloudStoreReady || !cloudProfileIsAdmin()) {
         showToast('Only an authenticated administrator can process deposits.', true);
         return;
       }
-      var orderRef = firestoreDb.collection('deposits').doc(orderNo);
+      var orderRef = cloudStore.collection('deposits').doc(orderNo);
       try {
         await cloudSaveQueue;
-        await firestoreDb.runTransaction(async function (transaction) {
+        await cloudStore.runTransaction(async function (transaction) {
           var orderSnapshot = await transaction.get(orderRef);
           if (!orderSnapshot.exists || orderSnapshot.data().status !== 'Pending') {
             throw new Error('This deposit is no longer pending.');
           }
           var order = orderSnapshot.data();
-          var merchantRef = firestoreDb.collection('merchants').doc(order.merchantId);
+          var merchantRef = cloudStore.collection('merchants').doc(order.merchantId);
           var merchantSnapshot = await transaction.get(merchantRef);
           if (!merchantSnapshot.exists) throw new Error('The merchant record no longer exists.');
           var merchant = merchantSnapshot.data();
@@ -5428,14 +5705,14 @@
             transaction.update(merchantRef, { balance: afterBalance });
           }
           transaction.update(orderRef, orderUpdate);
-          var activity = createFirestoreActivity(
+          var activity = createCloudActivity(
             isApprove ? 'Admin Approved' : 'Admin Rejected',
             order.merchantId,
             beforeBalance,
             afterBalance,
             { orderNo: orderNo, amount: order.amount, utr: orderUpdate.utr || order.utr || '' }
           );
-          transaction.set(firestoreDb.collection('activity_logs').doc(activity.id), activity);
+          transaction.set(cloudStore.collection('activity_logs').doc(activity.id), activity);
           if (isApprove) {
             var cashFlow = {
               merchantId: order.merchantId,
@@ -5449,15 +5726,15 @@
               after: afterBalance,
               note: 'Approved by Admin',
               time: nowFormatted(),
-              actorUid: firebaseAuth.currentUser.uid
+              actorUid: cloudAuth.currentUser.uid
             };
-            transaction.set(firestoreDb.collection('cash_flow').doc('cf_' + orderNo), cashFlow);
+            transaction.set(cloudStore.collection('cash_flow').doc('cf_' + orderNo), cashFlow);
             var ledger = createLedgerMovement(order.merchantId, orderNo, 'Pay-in Credit', beforeBalance, afterBalance, 'payin_clearing');
             if (ledger) {
-              ledger.actorUid = firebaseAuth.currentUser.uid;
+              ledger.actorUid = cloudAuth.currentUser.uid;
               var ledgerId = ledger.id;
               delete ledger.id;
-              transaction.set(firestoreDb.collection('ledger_entries').doc(ledgerId), ledger);
+              transaction.set(cloudStore.collection('ledger_entries').doc(ledgerId), ledger);
             }
           }
         });
@@ -5469,20 +5746,20 @@
     }
 
     async function adminHandleWithdrawal(orderNo, isApprove) {
-      if (!firestoreReady || !firestoreProfileIsAdmin()) {
+      if (!cloudStoreReady || !cloudProfileIsAdmin()) {
         showToast('Only an authenticated administrator can process withdrawals.', true);
         return;
       }
-      var orderRef = firestoreDb.collection('payouts').doc(orderNo);
+      var orderRef = cloudStore.collection('payouts').doc(orderNo);
       try {
         await cloudSaveQueue;
-        await firestoreDb.runTransaction(async function (transaction) {
+        await cloudStore.runTransaction(async function (transaction) {
           var orderSnapshot = await transaction.get(orderRef);
           if (!orderSnapshot.exists || orderSnapshot.data().status !== 'Pending') {
             throw new Error('This withdrawal is no longer pending.');
           }
           var order = orderSnapshot.data();
-          var merchantRef = firestoreDb.collection('merchants').doc(order.merchantId);
+          var merchantRef = cloudStore.collection('merchants').doc(order.merchantId);
           var merchantSnapshot = await transaction.get(merchantRef);
           if (!merchantSnapshot.exists) throw new Error('The merchant record no longer exists.');
           var merchant = merchantSnapshot.data();
@@ -5499,16 +5776,16 @@
             ? { status: 'Success', approvedAt: new Date().toISOString(), utr: utr }
             : { status: 'Rejected', rejectedAt: new Date().toISOString() });
           if (isApprove) transaction.update(merchantRef, { balance: afterBalance });
-          var activity = createFirestoreActivity(
+          var activity = createCloudActivity(
             isApprove ? 'Withdrawal Approved' : 'Withdrawal Rejected',
             order.merchantId,
             beforeBalance,
             afterBalance,
             { orderNo: orderNo, amount: order.amount, fee: order.fee, utr: isApprove ? utr : '' }
           );
-          transaction.set(firestoreDb.collection('activity_logs').doc(activity.id), activity);
+          transaction.set(cloudStore.collection('activity_logs').doc(activity.id), activity);
           if (isApprove) {
-            transaction.set(firestoreDb.collection('cash_flow').doc('cf_' + orderNo), {
+            transaction.set(cloudStore.collection('cash_flow').doc('cf_' + orderNo), {
               merchantId: order.merchantId,
               type: order.payoutType === 'USDT' ? 'USDT Withdrawal' : 'Payment',
               dir: 'Debit',
@@ -5520,14 +5797,14 @@
               after: afterBalance,
               note: 'Approved by Admin (UTR: ' + utr + ')',
               time: nowFormatted(),
-              actorUid: firebaseAuth.currentUser.uid
+              actorUid: cloudAuth.currentUser.uid
             });
             var ledger = createLedgerMovement(order.merchantId, orderNo, 'Withdrawal', beforeBalance, afterBalance, 'payout_clearing');
             if (ledger) {
-              ledger.actorUid = firebaseAuth.currentUser.uid;
+              ledger.actorUid = cloudAuth.currentUser.uid;
               var ledgerId = ledger.id;
               delete ledger.id;
-              transaction.set(firestoreDb.collection('ledger_entries').doc(ledgerId), ledger);
+              transaction.set(cloudStore.collection('ledger_entries').doc(ledgerId), ledger);
             }
           }
         });
