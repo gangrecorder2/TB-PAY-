@@ -1115,7 +1115,7 @@
             <circle cx="12" cy="7" r="4"></circle>
           </svg>
         </span>
-        <input id="loginUsername" type="email" class="el-input" value="" placeholder="Firebase Auth email" autocomplete="username" />
+        <input id="loginUsername" type="text" class="el-input" value="" placeholder="Merchant ID or Admin Email" autocomplete="username" />
       </div>
 
       <div class="input-group">
@@ -2057,7 +2057,10 @@
       firebaseLoginInProgress = true;
       try {
         await firebasePersistenceReady;
-        var credential = await firebaseAuth.signInWithEmailAndPassword(idVal, passVal);
+        var authEmail = idVal.indexOf('@') === -1
+          ? idVal.toLowerCase() + '@tbpay.local'
+          : idVal.toLowerCase();
+        var credential = await firebaseAuth.signInWithEmailAndPassword(authEmail, passVal);
         var profileSnapshot = await firestoreDb.collection('users').doc(credential.user.uid).get();
         if (!profileSnapshot.exists) {
           await firebaseAuth.signOut();
