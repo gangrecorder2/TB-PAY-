@@ -2065,7 +2065,7 @@
         var profileSnapshot = await firestoreDb.collection('users').doc(credential.user.uid).get();
         if (!profileSnapshot.exists) {
           await firebaseAuth.signOut();
-          throw new Error('Your Firebase user profile has not been provisioned.');
+          throw new Error('Your Firebase user profile has not been provisioned. Login UID: ' + credential.user.uid);
         }
 
         var profile = profileSnapshot.data() || {};
@@ -2101,7 +2101,7 @@
           await firebaseAuth.signOut();
         }
         var signInErrorCode = error && error.code ? ' (' + error.code + ')' : '';
-        showToast((error.message === 'Your Firebase user profile has not been provisioned.'
+        showToast((error.message && error.message.indexOf('Your Firebase user profile has not been provisioned.') === 0
           ? error.message
           : 'Sign-in failed. Check your email, password, and Firebase user profile.') + signInErrorCode, true);
         refreshCaptcha();
